@@ -1,0 +1,60 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaoyang.adminservice.user.mapper.AppUserMapper">
+
+    <!-- 查询总条数 -->
+    <select id="selectTotals" resultType="java.lang.Long"
+            parameterType="com.xiaoyang.adminapi.appuser.domain.dto.AppUserListReqDTO">
+        select count(1) from app_user
+        <where>
+            <if test="userId != null and userId != ''">
+                and id = #{userId}
+            </if>
+
+            <if test="phoneNumber != null and phoneNumber != ''">
+                and phone_number = #{phoneNumber}
+            </if>
+
+            <if test="email != null and email != ''">
+                and email = #{email}
+            </if>
+
+            <if test="openId != null and openId != ''">
+                and open_id = #{openId}
+            </if>
+
+            <if test="nickName != null and nickName != ''">
+                AND nick_name LIKE CONCAT('%', #{nickName}, '%')
+            </if>
+        </where>
+    </select>
+
+    <!-- 查询分页列表 -->
+    <select id="selectPage" resultType="com.xiaoyang.adminservice.user.domain.entity.AppUser"
+            parameterType="com.xiaoyang.adminapi.appuser.domain.dto.AppUserListReqDTO">
+        select * from app_user
+        <where>
+            <if test="userId != null and userId != ''">
+                and id = #{userId}
+            </if>
+
+            <if test="phoneNumber != null and phoneNumber != ''">
+                and phone_number = #{phoneNumber}
+            </if>
+
+            <if test="email != null and email != ''">
+                and email = #{email}
+            </if>
+
+            <if test="openId != null and openId != ''">
+                and open_id = #{openId}
+            </if>
+
+            <if test="nickName != null and nickName != ''">
+                AND nick_name LIKE CONCAT('%', #{nickName}, '%')
+            </if>
+        </where>
+        order by id desc
+        limit #{offset}, #{pageSize}
+    </select>
+</mapper>

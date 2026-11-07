@@ -1,0 +1,31 @@
+spring:
+  application:
+    name: xiaoyang-portal
+  profiles:
+    active: ${RUN_ENV:dev}
+  main:
+    allow-bean-definition-overriding: true
+  cloud:
+    nacos:
+      discovery:
+        username: nacos
+        password: bite@123
+        namespace: flashcode-${RUN_ENV:dev}
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      config:
+        username: nacos
+        password: bite@123
+        namespace: flashcode-${RUN_ENV:dev}
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        file-extension: yaml
+        shared-configs: # 共享配置
+          - data-id: share-redis-${spring.profiles.active}.${spring.cloud.nacos.config.file-extension}
+          - data-id: share-caffeine-${spring.profiles.active}.${spring.cloud.nacos.config.file-extension}
+          - data-id: share-rabbitmq-${spring.profiles.active}.${spring.cloud.nacos.config.file-extension}
+          - data-id: share-mysql-${spring.profiles.active}.${spring.cloud.nacos.config.file-extension}
+          - data-id: share-map-${spring.profiles.active}.${spring.cloud.nacos.config.file-extension}
+          - data-id: share-email-${spring.profiles.active}.${spring.cloud.nacos.config.file-extension}
+
+logging:
+  pattern:
+    console: '[%thread] %-5level %logger{36} - %msg%n'
