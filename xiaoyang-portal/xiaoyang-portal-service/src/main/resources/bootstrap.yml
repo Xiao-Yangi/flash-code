@@ -29,3 +29,8 @@ spring:
 logging:
   pattern:
     console: '[%thread] %-5level %logger{36} - %msg%n'
+
+  level:
+    org.springframework.ai: DEBUG
+    org.springframework.web.client: DEBUG
+    reactor.netty.http.client: DEBUG
