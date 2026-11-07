@@ -153,7 +153,7 @@ docker compose -p flashcode -f deploy/dev/app/docker-compose-mid.yml up -d
 
 ### 2. Nacos 配置
 
-各服务通过 Nacos 配置中心加载共享配置，需在 Nacos 控制台（默认 `http://localhost:8848/nacos`，账号 `nacos` / `bite@123`）的命名空间 `flashcode-dev` 下创建以下 `data-id` 的配置：
+各服务通过 Nacos 配置中心加载共享配置，需在 Nacos 控制台（默认 `http://localhost:8848/nacos`，账号 `nacos` / `ysk@123`）的命名空间 `flashcode-dev` 下创建以下 `data-id` 的配置：
 
 | data-id | 说明 |
 |---------|------|
