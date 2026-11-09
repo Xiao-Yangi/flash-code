@@ -119,5 +119,18 @@ services:
       timeout: 10s
       retries: 10
 
+  flashcode-userapp-preview:
+    container_name: flashcode-userapp-preview
+    image: flashcode/userapp
+    build:
+      dockerfile: ./userapp/preview/Dockerfile
+    volumes:
+      - ../data/flashcodedata/userapp/user-preview:/workspace/user-preview # 对应用户应用的目录
+    ports:
+      - "80:80"
+    restart: always
+    networks:
+      - flashcode_network
+
 networks:
   flashcode_network:
