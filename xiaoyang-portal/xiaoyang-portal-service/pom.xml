@@ -74,6 +74,12 @@
         </dependency>
 
         <dependency>
+            <groupId>com.github.docker-java</groupId>
+            <artifactId>docker-java</artifactId>
+            <version>3.3.6</version>
+        </dependency>
+
+        <dependency>
             <groupId>com.xiaoyang</groupId>
             <artifactId>xiaoyang-common-core</artifactId>
             <version>${xiaoyang-common-core.version}</version>
@@ -191,6 +197,7 @@
                                 <volumes>
                                     <bind>
                                         <volume>/home/flashcode/dev/data/flashcodedata/userapp/user-preview:/workspace/user-preview</volume>
+                                        <volume>/home/flashcode/dev/app/config/cert:/workspace/cert</volume>
                                     </bind>
                                 </volumes>
                                 <env>

@@ -110,11 +110,9 @@
                                 <dockerFileDir>${project.basedir}</dockerFileDir>
                             </build>
                             <run>
-                                <volumes>
-                                    <bind>
-                                        <volume>/home/flashcode/dev/data/flashcodedata/userapp/user-preview:/workspace/user-preview</volume>
-                                    </bind>
-                                </volumes>
+                                <ports>
+                                    <port>18080:18080</port>
+                                </ports>
                                 <env>
                                     <NACOS_ADDR>${nacos.addr}</NACOS_ADDR>
                                     <RUN_ENV>${runenv}</RUN_ENV>

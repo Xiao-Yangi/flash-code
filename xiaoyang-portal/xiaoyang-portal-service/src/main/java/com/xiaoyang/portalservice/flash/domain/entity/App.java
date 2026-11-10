@@ -3,6 +3,7 @@ package com.xiaoyang.portalservice.flash.domain.entity;
 import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.xiaoyang.commoncore.domain.entity.BaseDO;
+import com.xiaoyang.portalservice.flash.service.IAppGenerationService;
 import lombok.Data;
 
 import java.io.Serializable;
@@ -45,6 +46,9 @@ public class App extends BaseDO implements Serializable {
      */
     @TableField("app_type")
     private Integer appType;
+
+    @TableField("preview_url")
+    private String previewUrl;
 
     /**
      * 应用封面

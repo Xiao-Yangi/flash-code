@@ -3,8 +3,6 @@ package com.xiaoyang.commondomain.domain;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 
-import javax.management.loading.MLetContent;
-
 /**
  * 响应码
  */

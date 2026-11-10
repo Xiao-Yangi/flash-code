@@ -8,7 +8,10 @@ import lombok.Data;
 public class GenerateAppResVO {
 
     @JsonSerialize(using = ToStringSerializer.class) // 防止前端截取 Long转String
-    private String appId;
+    private Long appId;
+
+    // 预览地址
+    private String previewUrl;
 
     private Integer appType;
 }
