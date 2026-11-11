@@ -21,10 +21,15 @@ public final class FileUtil {
 
     /**
      * 确保 preview 基础目录存在
+     * 优先读取环境变量 USER_PREVIEW_BASE_DIR（与 nginx 预览容器共享的宿主机卷挂载点），
+     * 未配置时回退到 {user.dir}
      */
     public static Path ensureBaseDir(String path) throws IOException {
-        String userDir = System.getProperty("user.dir");
-        Path base = Paths.get(userDir, path).toAbsolutePath();
+        String baseDir = System.getenv("USER_PREVIEW_BASE_DIR");
+        if (baseDir == null || baseDir.isBlank()) {
+            baseDir = System.getProperty("user.dir");
+        }
+        Path base = Paths.get(baseDir, path).toAbsolutePath();
         if (!Files.exists(base)) {
             Files.createDirectories(base);
         }

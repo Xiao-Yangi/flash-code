@@ -43,6 +43,9 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
     @Value("${app.preview.host}")
     private String previewHost;
 
+    @Value("${app.preview.container-name}")
+    private String containerName;
+
 
     /**
      * 根据需求文档生成应用
@@ -76,6 +79,7 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
         try {
             // 3.3 本地存储文件, 编译运行 定期删除
             Path appPath = GeneratedAppWriter.writeFiles(appId, parse.getFiles());
+            log.info("Generated app: {}", appPath);
 
             // 实现编译运行 预览
             handelApp(appId, parse, appPath);
@@ -108,7 +112,7 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
                 handleVueSpringApp(appId, appPath);
                 break;
             default:
-                throw new ServiceException("不支持应用类型" + parse.getAppType(), ResultCode.ERROR.getCode());
+                throw new ServiceException("不支持应用类型:" + parse.getAppType(), ResultCode.ERROR.getCode());
         }
     }
 
@@ -214,14 +218,24 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
     private void handleHtmlApp(Long appId, Path appPath) throws IOException {
         // 创建dist 目录，使目录结构一致
         Path targetPath = FileUtil.ensureAppDir(appId, "user-preview").resolve("dist");
+        log.info("targetPath: {}", targetPath);
 
         if (!Files.exists(targetPath)) {
             Files.createDirectory(targetPath);
         }
         Path indexFile = appPath.resolve("index.html");
+        if (!Files.exists(indexFile)) {
+            throw new IOException("生成的应用缺少 index.html: " + indexFile.toAbsolutePath());
+        }
         Path targetFile = targetPath.resolve("index.html");
         // 通过覆盖的方式复制文件
         Files.copy(indexFile, targetFile, StandardCopyOption.REPLACE_EXISTING);
+
+        // 发布校验：目标文件必须存在，否则预览必然 404
+        if (!Files.exists(targetFile)) {
+            throw new IOException("预览发布失败，目标文件不存在: " + targetFile.toAbsolutePath());
+        }
+        log.info("预览发布成功，appId={}, index.html={}", appId, targetFile.toAbsolutePath());
     }
 
     /**
@@ -249,6 +263,6 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
         // 处理后端
         // 1. 进入后端项目目录
         Path springPath = appPath.resolve("backend");
-        AppBuildUtil.buildSpringBoot(appId, springPath, dockerClient, "user-preview", "user-preview");
+        AppBuildUtil.buildSpringBoot(appId, springPath, dockerClient, "user-preview", containerName);
     }
 }

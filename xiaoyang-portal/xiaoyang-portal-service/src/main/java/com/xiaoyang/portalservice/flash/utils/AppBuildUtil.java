@@ -33,8 +33,18 @@ public class AppBuildUtil {
             runProcess(List.of("npm", "install"), nodeProjectDir);
             runProcess(List.of("npm", "run", "build"), nodeProjectDir);
             Path distDir = nodeProjectDir.resolve("dist");
+            if (!Files.isDirectory(distDir)) {
+                throw new IllegalStateException("构建产物目录不存在: " + distDir.toAbsolutePath());
+            }
             Path targetDistDir = FileUtil.ensureAppDir(appId, previewDeployPath).resolve("dist");
             FileUtil.copyDirectory(distDir, targetDistDir);
+
+            // 发布校验：目标目录必须存在 index.html，否则预览必然 404
+            Path indexHtml = targetDistDir.resolve("index.html");
+            if (!Files.exists(indexHtml)) {
+                throw new IllegalStateException("预览发布失败，目标目录缺少 index.html: " + indexHtml.toAbsolutePath());
+            }
+            log.info("预览发布成功，appId={}, index.html={}", appId, indexHtml.toAbsolutePath());
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
@@ -61,14 +71,10 @@ public class AppBuildUtil {
                             .orElse(null);
                     if (jar != null) {
                         Files.copy(jar, previewDir.resolve(jar.getFileName()), StandardCopyOption.REPLACE_EXISTING);
-                        log.info("已将后端 jar 复制到预览目录: {}", previewDir.resolve(jar.getFileName()));
+                        log.info("已将后端 jar 复制到预览目录: {}", previewDir.resolve(jar.getFileName()).toAbsolutePath());
 
-                        // 在容器中执行 jar 包
-                        try {
-                            executeJarInContainer(appId, jar.getFileName().toString(), dockerClient, previewDeployPath, containerName);
-                        } catch (Exception e) {
-                            log.error("在容器中执行 jar 包失败，appId={}, jar={}, 错误: {}", appId, jar.getFileName(), e.getMessage(), e);
-                        }
+                        // 在容器中执行 jar 包；失败必须抛出，避免"预览可开但接口全挂"的静默故障
+                        executeJarInContainer(appId, jar.getFileName().toString(), dockerClient, previewDeployPath, containerName);
                     } else {
                         log.warn("未在 target 目录找到 jar 文件，appId={}", appId);
                     }
@@ -171,10 +177,15 @@ public class AppBuildUtil {
     private static void updateNginxConfig(String containerId, Long appId, int port, DockerClient dockerClient) {
         log.info("更新 nginx 配置，appId={}, port={}", appId, port);
         String scriptPath = "/workspace/scripts/update_nginx_location.sh";
-        String updateCommand = scriptPath + " " + appId + " " + port;
+        String updateCommand = "bash " + scriptPath + " " + appId + " " + port;
         String reloadCommand = "nginx -s reload";
 
         try {
+            // 前置校验：脚本必须存在且可执行，缺失直接报错（否则 API 代理 location 永远不会写入）
+            execInContainer(containerId,
+                    "test -f " + scriptPath + " && sed -i 's/\\r$//' " + scriptPath + " || { echo '缺少更新脚本: " + scriptPath
+                            + "，请检查 preview 容器是否挂载了 scripts 目录' >&2; exit 1; }",
+                    "校验 nginx 更新脚本", dockerClient);
             execInContainer(containerId, updateCommand, "更新 nginx 配置", dockerClient);
             execInContainer(containerId, reloadCommand, "重载 nginx", dockerClient);
             log.info("容器 {} 的 nginx 配置已更新并重载，appId={}, port={}", containerId, appId, port);

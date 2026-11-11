@@ -196,8 +196,8 @@
                             <run>
                                 <volumes>
                                     <bind>
-                                        <volume>/home/flashcode/dev/data/flashcodedata/userapp/user-preview:/workspace/user-preview</volume>
-                                        <volume>/home/flashcode/dev/app/config/cert:/workspace/cert</volume>
+                                        <volume>/home/ubuntu/flashcode/dev/data/flashcodedata/userapp/user-preview:/workspace/user-preview</volume>
+                                        <volume>/home/ubuntu/flashcode/dev/app/config/cert:/workspace/cert</volume>
                                     </bind>
                                 </volumes>
                                 <env>
