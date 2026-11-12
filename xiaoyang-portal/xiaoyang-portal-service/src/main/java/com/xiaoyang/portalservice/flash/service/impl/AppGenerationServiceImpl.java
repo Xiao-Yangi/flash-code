@@ -1,5 +1,6 @@
 package com.xiaoyang.portalservice.flash.service.impl;
 
+import cn.hutool.log.Log;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.dockerjava.api.DockerClient;
 import com.xiaoyang.commondomain.domain.ResultCode;
@@ -15,6 +16,7 @@ import com.xiaoyang.portalservice.flash.utils.GeneratedAppWriter;
 import com.xiaoyang.portalservice.flash.utils.ModelOutputParser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -63,7 +65,8 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
         String userPrompt = composeUserPrompt(appDoc);
 
         // 2. 调用API生成应用
-        String outPut = generateAppWithAI(userPrompt, systemPrompt);
+        String conversationId = String.valueOf(appId);
+        String outPut = generateAppWithAI(userPrompt, conversationId, systemPrompt);
 
         // 3. 解析文件 类型并存储
         ModelOutputParser.ParsedResult parse = ModelOutputParser.parse(outPut);
@@ -199,9 +202,10 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
      * @param systemPrompt 系统提示词
      * @return
      */
-    private String generateAppWithAI(String userPrompt, String systemPrompt) {
+    private String generateAppWithAI(String userPrompt, String conversationId, String systemPrompt) {
         String outPut = chatClient.prompt()
                 .system(systemPrompt) // 系统提示词
+                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
                 .user(userPrompt) // 用户输入提示词
                 .call() // 调用API
                 .content();// 获取回复内容
