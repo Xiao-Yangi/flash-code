@@ -1,4 +1,4 @@
-package com.xiaoyang.portalservice.flash.service.impl;
+package com.xiaoyang.portalservice.flash.service;
 
 import java.util.Map;
 
