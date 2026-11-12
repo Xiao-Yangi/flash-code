@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaoyang.portalservice.flash.mapper.ChatHistoryMapper">
+
+    <!-- 根据应用ID查询聊天历史记录，按id倒序排列，取前N条 -->
+    <select id="selectTopByAppId" resultType="com.xiaoyang.portalservice.flash.domain.entity.ChatHistory">
+        select id, app_id, msg_role, content
+        from
+            chat_history
+        where
+            app_id = #{appId}
+        order by
+            id desc
+        limit #{size}
+    </select>
+</mapper>

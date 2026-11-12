@@ -7,6 +7,7 @@ import com.xiaoyang.portalservice.flash.service.IRequirementsService;
 import com.xiaoyang.portalservice.user.service.IUserService;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -34,10 +35,17 @@ public class RequirementsServiceImpl implements IRequirementsService {
     @Override
     public RequirementsDTO generateRequirements(String input) {
         String systemPrompt = composeSystemPrompt();
+        App app = new App();
+        Long userId = 1L;
+        app.setUserId(userId);
+        appMapper.insert(app);
+
+        String conversationId = String.valueOf(app.getId());
 
         // 调用API生成应用需求文档
         String content = chatClient.prompt()
                 .system(systemPrompt) // 系统提示词
+                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
                 .user(input) // 用户输入提示词
                 .call() // 调用API
                 .content();// 获取回复内容
@@ -48,14 +56,10 @@ public class RequirementsServiceImpl implements IRequirementsService {
         String appDesc = parsedInfo.get("appDesc");
 
         // 存储数据库
-        App app = new App();
-//        Long userId = userService.getLoginUser().getUserId();
-        Long userId = 1L;
-        app.setUserId(userId);
         app.setAppName(appName);
         app.setAppDesc(appDesc);
         app.setAppDoc(content);
-        appMapper.insert(app);
+        appMapper.updateById(app);
 
         // 构建返回结果
         RequirementsDTO requirementsDTO = new RequirementsDTO();
