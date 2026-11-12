@@ -119,5 +119,24 @@ services:
       timeout: 10s
       retries: 10
 
+  flashcode-userapp-preview:
+    container_name: flashcode-userapp-preview
+    image: flashcode/userapp
+    build:
+      dockerfile: ./userapp/preview/Dockerfile
+    volumes:
+      # 对应用户应用的目录
+      - ../data/flashcodedata/userapp/user-preview:/workspace/user-preview
+      # Nginx 配置文件
+      - ./userapp/preview/nginx/conf/nginx.conf:/etc/nginx/nginx.conf
+      # 脚本目录
+      # 脚本的执行命令: chmod 777 update_nginx_location.sh
+      - ./userapp/preview/nginx/scripts:/workspace/scripts
+    ports:
+      - "80:80"
+    restart: always
+    networks:
+      - flashcode_network
+
 networks:
   flashcode_network:

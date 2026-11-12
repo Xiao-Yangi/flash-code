@@ -1,5 +1,6 @@
 package com.xiaoyang.portalservice.flash.service.impl;
 
+import com.xiaoyang.portalservice.flash.service.IGitHubService;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;

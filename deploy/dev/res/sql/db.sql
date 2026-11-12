@@ -4422,7 +4422,7 @@ CREATE TABLE `app_user`  (
 
 SET NAMES utf8mb4;
 
-use `frameworkjava_test`;
+use `flashcode_test`;
 
 CREATE TABLE `sys_region` (
                               `id` bigint(20) NOT NULL AUTO_INCREMENT COMMENT '主键id',

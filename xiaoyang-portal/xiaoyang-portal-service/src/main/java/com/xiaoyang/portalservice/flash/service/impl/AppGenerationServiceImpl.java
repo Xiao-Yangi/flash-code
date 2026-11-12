@@ -1,20 +1,28 @@
 package com.xiaoyang.portalservice.flash.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.github.dockerjava.api.DockerClient;
 import com.xiaoyang.commondomain.domain.ResultCode;
 import com.xiaoyang.commondomain.exception.ServiceException;
 import com.xiaoyang.portalservice.flash.domain.dto.GenerateAppResDTO;
 import com.xiaoyang.portalservice.flash.domain.entity.App;
 import com.xiaoyang.portalservice.flash.mapper.AppMapper;
 import com.xiaoyang.portalservice.flash.service.IAppGenerationService;
+import com.xiaoyang.portalservice.flash.service.IGitHubService;
+import com.xiaoyang.portalservice.flash.utils.AppBuildUtil;
+import com.xiaoyang.portalservice.flash.utils.FileUtil;
 import com.xiaoyang.portalservice.flash.utils.GeneratedAppWriter;
 import com.xiaoyang.portalservice.flash.utils.ModelOutputParser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 
 @Slf4j
 @Service
@@ -29,8 +37,19 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
     @Autowired
     private IGitHubService gitHubService;
 
+    @Autowired
+    private DockerClient dockerClient;
+
+    @Value("${app.preview.host}")
+    private String previewHost;
+
+    @Value("${app.preview.container-name}")
+    private String containerName;
+
+
     /**
      * 根据需求文档生成应用
+     *
      * @param appId
      * @param appDoc
      * @return
@@ -54,33 +73,47 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
                 .eq(App::getId, appId)
                 .set(App::getAppType, parse.getAppType()));
 
-        // 3.2 todo 存储代码文件 存储gitee仓库 
+        // 3.2 todo 存储代码文件 存储gitee仓库
 //        gitHubService.commit(appId, parse.getFiles());
 
         try {
             // 3.3 本地存储文件, 编译运行 定期删除
-            GeneratedAppWriter.writeFiles(appId, parse.getFiles());
+            Path appPath = GeneratedAppWriter.writeFiles(appId, parse.getFiles());
+            log.info("Generated app: {}", appPath);
+
+            // 实现编译运行 预览
+            handelApp(appId, parse, appPath);
+
+            String previewUrl = previewHost + appId + "/#/";
+            // 3.4 存储预览地址
+            appMapper.update(new LambdaUpdateWrapper<App>()
+                    .eq(App::getId, appId)
+                    .set(App::getPreviewUrl, previewUrl));
 
             // 4. 返回结果
-            return new GenerateAppResDTO(appId, parse.getAppType());
+            return new GenerateAppResDTO(appId, previewUrl, parse.getAppType());
         } catch (IOException e) {
             throw new ServiceException("文件写入失败", ResultCode.ERROR.getCode());
         }
     }
 
-    /**
-     * 调用API生成应用
-     * @param userPrompt 用户提示词
-     * @param systemPrompt 系统提示词
-     * @return
-     */
-    private String generateAppWithAI(String userPrompt, String systemPrompt) {
-        String outPut = chatClient.prompt()
-                .system(systemPrompt) // 系统提示词
-                .user(userPrompt) // 用户输入提示词
-                .call() // 调用API
-                .content();// 获取回复内容
-        return outPut;
+    private void handelApp(Long appId, ModelOutputParser.ParsedResult parse, Path appPath) throws IOException {
+        switch (parse.getAppType()) {
+            case 0:
+                // 处理HTML应用
+                handleHtmlApp(appId, appPath);
+                break;
+            case 1:
+                // 处理Vue3应用
+                handleVueApp(appId, appPath);
+                break;
+            case 2:
+                // 处理Vue3 + SpringBoot应用
+                handleVueSpringApp(appId, appPath);
+                break;
+            default:
+                throw new ServiceException("不支持应用类型:" + parse.getAppType(), ResultCode.ERROR.getCode());
+        }
     }
 
     /**
@@ -158,5 +191,78 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
                 appDoc,
                 "【输出要求】请严格按照系统提示的格式输出，不要添加多余解释。"
         );
+    }
+
+    /**
+     * 调用API生成应用
+     * @param userPrompt 用户提示词
+     * @param systemPrompt 系统提示词
+     * @return
+     */
+    private String generateAppWithAI(String userPrompt, String systemPrompt) {
+        String outPut = chatClient.prompt()
+                .system(systemPrompt) // 系统提示词
+                .user(userPrompt) // 用户输入提示词
+                .call() // 调用API
+                .content();// 获取回复内容
+        return outPut;
+    }
+
+    /**
+     * 处理HTML应用
+     * 源路径移动到目标路径
+     * @param appId   应用ID
+     * @param appPath 应用路径
+     * @return 预览URL
+     */
+    private void handleHtmlApp(Long appId, Path appPath) throws IOException {
+        // 创建dist 目录，使目录结构一致
+        Path targetPath = FileUtil.ensureAppDir(appId, "user-preview").resolve("dist");
+        log.info("targetPath: {}", targetPath);
+
+        if (!Files.exists(targetPath)) {
+            Files.createDirectory(targetPath);
+        }
+        Path indexFile = appPath.resolve("index.html");
+        if (!Files.exists(indexFile)) {
+            throw new IOException("生成的应用缺少 index.html: " + indexFile.toAbsolutePath());
+        }
+        Path targetFile = targetPath.resolve("index.html");
+        // 通过覆盖的方式复制文件
+        Files.copy(indexFile, targetFile, StandardCopyOption.REPLACE_EXISTING);
+
+        // 发布校验：目标文件必须存在，否则预览必然 404
+        if (!Files.exists(targetFile)) {
+            throw new IOException("预览发布失败，目标文件不存在: " + targetFile.toAbsolutePath());
+        }
+        log.info("预览发布成功，appId={}, index.html={}", appId, targetFile.toAbsolutePath());
+    }
+
+    /**
+     * 处理Vue应用
+     * @param appId
+     * @param appPath
+     * @throws IOException
+     */
+    private void handleVueApp(Long appId, Path appPath) throws IOException {
+        AppBuildUtil.buildVuePro(appId, appPath, "user-preview");
+    }
+
+    /**
+     * 处理Vue + SpringBoot应用
+     * @param appId
+     * @param appPath
+     * @throws IOException
+     */
+    private void handleVueSpringApp(Long appId, Path appPath) throws IOException {
+        // 处理前端
+        // 1. 进入前端工程目录
+        Path frontendPath = appPath.resolve("frontend");
+        AppBuildUtil.buildVuePro(appId, frontendPath, "user-preview");
+
+        // 处理后端
+        // 1. 进入后端项目目录
+        Path springPath = appPath.resolve("backend");
+        AppBuildUtil.buildSpringBoot(appId, springPath, dockerClient, "user-preview", containerName);
     }
 }

@@ -12,5 +12,8 @@ public class GenerateAppResDTO {
     @JsonSerialize(using = ToStringSerializer.class) // 防止前端截取 Long转String
     private Long appId;
 
+    // 预览地址
+    private String previewUrl;
+
     private Integer appType;
 }
