@@ -4,7 +4,7 @@
 #--tlsverify --tlscacert=/etc/docker/ca.pem --tlscert=/etc/docker/server-cert.pem --tlskey=/etc/docker/server-key.pem
 
 # 使用 sh cert.sh 生成证书
-SERVER="81.68.128.36"
+SERVER="1.15.117.187"
 PASSWORD="123456"
 COUNTRY="CN"
 STATE="ChongQing"
