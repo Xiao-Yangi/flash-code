@@ -27,6 +27,8 @@
         <module>xiaoyang-admin</module>
         <!-- 门户服务 -->
         <module>xiaoyang-portal</module>
+        <!-- mcp gitee服务 -->
+        <module>xiaoyang-mcp-gitee-server</module>
     </modules>
 
     <properties>
