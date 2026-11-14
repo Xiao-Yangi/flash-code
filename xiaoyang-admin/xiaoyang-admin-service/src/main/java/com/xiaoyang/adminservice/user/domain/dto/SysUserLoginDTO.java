@@ -1,6 +1,6 @@
 package com.xiaoyang.adminservice.user.domain.dto;
 
-import com.xiaoyang.commondomain.domain.dto.LoginUserDTO;
+import com.xiaoyang.commonsecurity.domain.dto.LoginUserDTO;
 import lombok.Data;
 
 @Data
