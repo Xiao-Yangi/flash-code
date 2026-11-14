@@ -16,7 +16,10 @@ import com.xiaoyang.portalservice.flash.utils.GeneratedAppWriter;
 import com.xiaoyang.portalservice.flash.utils.ModelOutputParser;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
 import org.springframework.ai.chat.memory.ChatMemory;
+import org.springframework.ai.vectorstore.SearchRequest;
+import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
@@ -41,6 +44,9 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
 
     @Autowired
     private DockerClient dockerClient;
+
+    @Autowired
+    private VectorStore vectorStore;
 
     @Value("${app.preview.host}")
     private String previewHost;
@@ -207,6 +213,11 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
                 .system(systemPrompt) // 系统提示词
                 .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
                 .user(userPrompt) // 用户输入提示词
+                .advisors(QuestionAnswerAdvisor
+                        .builder(vectorStore)
+                        .searchRequest(SearchRequest.builder().build())
+                        .build()
+                )
                 .call() // 调用API
                 .content();// 获取回复内容
         return outPut;
