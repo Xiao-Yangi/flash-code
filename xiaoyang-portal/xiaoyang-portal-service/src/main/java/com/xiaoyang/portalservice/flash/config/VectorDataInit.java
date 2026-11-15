@@ -54,7 +54,7 @@ public class VectorDataInit implements ApplicationRunner {
                 ))
         );
 
-        vectorStore.add(documents);
+//        vectorStore.add(documents);
         log.info("Vector data initialized");
     }
 
