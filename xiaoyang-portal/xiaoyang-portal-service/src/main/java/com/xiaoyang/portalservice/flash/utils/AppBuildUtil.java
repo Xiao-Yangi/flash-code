@@ -59,6 +59,13 @@ public class AppBuildUtil {
      * @param containerName
      */
     public static void buildSpringBoot(Long appId, Path springRootDir, DockerClient dockerClient, String previewDeployPath, String containerName) {
+        // 前置校验：目录缺失时报的错误与"mvn 不存在"完全一样(error=2)，必须先区分开
+        if (!Files.isDirectory(springRootDir)) {
+            throw new IllegalStateException("后端工程目录不存在，模型未生成 backend 目录: " + springRootDir.toAbsolutePath());
+        }
+        if (!Files.exists(springRootDir.resolve("pom.xml"))) {
+            throw new IllegalStateException("后端工程缺少 pom.xml，无法构建: " + springRootDir.toAbsolutePath());
+        }
         try {
             runProcess(List.of("mvn", "clean", "package", "-DskipTests"), springRootDir);
             Path targetDir = springRootDir.resolve("target");

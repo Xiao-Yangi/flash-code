@@ -15,14 +15,16 @@
     <version>1.0-SNAPSHOT</version>
     <packaging>pom</packaging>
     <modules>
+        <!-- mcp gitee服务 -->
+        <module>xiaoyang-mcp-gitee-server</module>
         <!-- 模板服务 -->
-        <module>xiaoyang-mstemplate</module>
+<!--        <module>xiaoyang-mstemplate</module>-->
         <!-- 网关服务 -->
         <module>xiaoyang-gateway</module>
         <!-- 公共组件 -->
         <module>xiaoyang-common</module>
         <!-- 文件服务 -->
-        <module>xiaoyang-file</module>
+<!--        <module>xiaoyang-file</module>-->
         <!-- 管理服务 -->
         <module>xiaoyang-admin</module>
         <!-- 门户服务 -->
