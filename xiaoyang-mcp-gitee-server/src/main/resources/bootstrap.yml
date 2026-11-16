@@ -1,0 +1,24 @@
+spring:
+  application:
+    name: xiaoyang-mcp-gitee-server
+  profiles:
+    active: ${RUN_ENV:dev}
+  main:
+    allow-bean-definition-overriding: true
+  cloud:
+    nacos:
+      discovery:
+        username: nacos
+        password: ysk@123
+        namespace: flashcode-${RUN_ENV:dev}
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+      config:
+        username: nacos
+        password: ysk@123
+        namespace: flashcode-${RUN_ENV:dev}
+        server-addr: ${NACOS_ADDR:127.0.0.1:8848}
+        file-extension: yaml
+
+logging:
+  pattern:
+    console: '[%thread] %-5level %logger{36} - %msg%n'

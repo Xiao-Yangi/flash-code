@@ -107,6 +107,12 @@
             <version>32.0.1-jre</version>
         </dependency>
 
+        <!-- MCP 客户端 -->
+        <dependency>
+            <groupId>org.springframework.ai</groupId>
+            <artifactId>spring-ai-starter-mcp-client</artifactId>
+        </dependency>
+
         <dependency>
             <groupId>com.xiaoyang</groupId>
             <artifactId>xiaoyang-common-core</artifactId>
@@ -238,6 +244,8 @@
                                         </volume>
                                         <volume>/home/XiaoYang/flashcode/deploy/dev/app/config/cert:/workspace/cert
                                         </volume>
+                                        <!-- 同机直连 docker daemon，避免 2376 TLS 证书链路 -->
+                                        <volume>/var/run/docker.sock:/var/run/docker.sock</volume>
                                     </bind>
                                 </volumes>
                                 <env>

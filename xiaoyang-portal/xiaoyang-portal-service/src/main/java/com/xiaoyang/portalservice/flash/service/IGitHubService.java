@@ -1,7 +1,8 @@
 package com.xiaoyang.portalservice.flash.service;
 
+import java.nio.file.Path;
 import java.util.Map;
 
 public interface IGitHubService {
-    void commit(Long appId, Map<String, String> files);
+    void commit(Long appId, Path appPath, Integer appType, Map<String, String> files);
 }
