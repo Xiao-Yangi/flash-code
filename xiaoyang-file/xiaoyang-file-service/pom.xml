@@ -68,6 +68,13 @@
             <artifactId>xiaoyang-common-security</artifactId>
             <version>${xiaoyang-common-security.version}</version>
         </dependency>
+
+        <dependency>
+            <groupId>com.xiaoyang</groupId>
+            <artifactId>xiaoyang-file-api</artifactId>
+            <version>${xiaoyang-file-api.version}</version>
+        </dependency>
+
     </dependencies>
 
     <build>
