@@ -5,11 +5,10 @@ import com.xiaoyang.commondomain.domain.R;
 import com.xiaoyang.commondomain.exception.ServiceException;
 import com.xiaoyang.portalservice.flash.agent.MultiAgentWorkflow;
 import com.xiaoyang.portalservice.flash.domain.vo.GenerateAppResVO;
+import com.xiaoyang.portalservice.flash.utils.FileUtil;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -29,13 +28,17 @@ public class AgentController {
      */
     @PostMapping("/app/generate")
     public R<GenerateAppResVO> generateApp(@RequestParam Long appId,
-                                           @RequestParam String appDoc) {
-        // todo 工作流
-
+                                           @RequestParam String appDoc,
+                                           @RequestPart(value = "sketch", required = false) MultipartFile sketch) {
         // 初始化数据
         Map<String, Object> initStateData = new LinkedHashMap<>();
         initStateData.put("appId", appId);
         initStateData.put("appDoc", appDoc);
+        if (sketch != null) {
+            String sketchPath = FileUtil.saveFile(sketch, String.valueOf(appId));
+            initStateData.put("sketch", sketchPath);
+            initStateData.put("contentType", sketch.getContentType());
+        }
         OverAllState overAllState = new OverAllState(initStateData);
         OverAllState result = multiAgentWorkflow.execute(overAllState);
         return R.ok(convert2To(appId, result));

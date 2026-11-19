@@ -76,6 +76,12 @@ public final class FileUtil {
         }
     }
 
+    /**
+     * 保存文件
+     * @param file
+     * @param fileName
+     * @return
+     */
     public static String saveFile(MultipartFile file, String fileName) {
         if (file == null || file.isEmpty()) {
             throw new ServiceException("文件为空");
