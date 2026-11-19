@@ -63,6 +63,56 @@ public class SeleniumUtil {
     private static final String DEFAULT_WINDOW_SIZE = "1920,1080";
 
     /**
+     * Chrome 可执行文件路径。可用 -Dchrome.binary=/xxx 或环境变量 CHROME_BIN 覆盖
+     */
+    private static final String CHROME_BINARY = resolveBinary(
+            System.getProperty("chrome.binary"),
+            System.getenv("CHROME_BIN"),
+            "/usr/bin/chromium",
+            "/usr/bin/chromium-browser",
+            "/usr/bin/google-chrome",
+            "/usr/bin/google-chrome-stable");
+
+    /**
+     * ChromeDriver 路径。可用 -Dchromedriver.path=/xxx 或环境变量 CHROMEDRIVER_BIN 覆盖
+     */
+    private static final String CHROMEDRIVER_BINARY = resolveBinary(
+            System.getProperty("chromedriver.path"),
+            System.getenv("CHROMEDRIVER_BIN"),
+            "/usr/bin/chromedriver",
+            "/usr/local/bin/chromedriver",
+            "/opt/chromedriver/chromedriver");
+
+    static {
+        // 关闭 Selenium Manager 的联网下载：国内服务器访问 storage.googleapis.com 会超时
+        System.setProperty("SE_OFFLINE", "true");
+        System.setProperty("SE_AVOID_BROWSER_DOWNLOAD", "true");
+        if (CHROMEDRIVER_BINARY != null) {
+            System.setProperty("webdriver.chrome.driver", CHROMEDRIVER_BINARY);
+            log.info("使用本地 ChromeDriver: {}", CHROMEDRIVER_BINARY);
+        } else {
+            log.warn("未找到本地 ChromeDriver，Selenium Manager 将尝试联网下载（国内环境大概率超时）");
+        }
+        if (CHROME_BINARY != null) {
+            log.info("使用本地 Chrome/Chromium: {}", CHROME_BINARY);
+        } else {
+            log.warn("未找到本地 Chrome/Chromium 可执行文件，截图将失败");
+        }
+    }
+
+    /**
+     * 按优先级返回第一个存在的可执行文件路径，都不存在返回 null
+     */
+    private static String resolveBinary(String... candidates) {
+        for (String candidate : candidates) {
+            if (StrUtil.isNotBlank(candidate) && new File(candidate).canExecute()) {
+                return candidate;
+            }
+        }
+        return null;
+    }
+
+    /**
      * 一站式截图并压缩（自定义压缩比和窗口大小）
      *
      * @param url        目标网页地址
@@ -241,9 +291,18 @@ public class SeleniumUtil {
      * @return WebDriver 实例
      */
     private static WebDriver createWebDriver(String windowSize) {
+        if (CHROME_BINARY == null) {
+            throw new IllegalStateException("未找到 Chrome/Chromium 可执行文件，请在镜像中安装 chromium 或设置 CHROME_BIN");
+        }
+        if (CHROMEDRIVER_BINARY == null) {
+            throw new IllegalStateException("未找到 ChromeDriver，请在镜像中安装 chromium-driver 或设置 -Dchromedriver.path");
+        }
+
         ChromeOptions options = new ChromeOptions();
+        // 指定本地浏览器，避免 Selenium Manager 探测/下载
+        options.setBinary(CHROME_BINARY);
         // 无头模式，不打开浏览器界面
-        options.addArguments("--headless");
+        options.addArguments("--headless=new");
 
         // 禁用 GPU 加速（Linux 环境推荐）
         options.addArguments("--disable-gpu");
@@ -253,6 +312,13 @@ public class SeleniumUtil {
 
         // 禁用 /dev/shm 使用（防止资源限制）
         options.addArguments("--disable-dev-shm-usage");
+
+        // 容器内无 D-Bus / 用户目录，规避启动告警与失败
+        options.addArguments("--disable-setuid-sandbox");
+        options.addArguments("--disable-extensions");
+        options.addArguments("--disable-background-networking");
+        options.addArguments("--hide-scrollbars");
+        options.addArguments("--mute-audio");
 
         // 设置窗口大小
         if (StrUtil.isNotBlank(windowSize)) {

@@ -51,6 +51,9 @@ public class AppScreenshotAgent implements NodeAction {
             }
             String previewUrl = t.value("previewUrl", String.class).orElse(null);
             String screenshotPath = SeleniumUtil.screenshot(previewUrl, SeleniumUtil.DEFAULT_COMPRESSION_QUALITY);
+            if (screenshotPath == null || !new File(screenshotPath).isFile()) {
+                throw new ServiceException("截图失败，未生成图片文件（检查容器内是否安装 chromium/chromedriver）");
+            }
             MultipartFile file = new SimpleMultipartFile(
                     "AppHome",
                     new File(screenshotPath).getName(),
