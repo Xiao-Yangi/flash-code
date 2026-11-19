@@ -76,4 +76,23 @@ RUN wget -q --tries=3 --timeout=15 \
     tar -xf /tmp/node.tar.xz -C /usr/local --strip-components=1 && \
     rm -f /tmp/node.tar.xz
 
+# ---------- 4. 安装 Chromium + ChromeDriver（Selenium 截图用） ----------
+# 关键：必须装本地 driver，否则 Selenium Manager 会去 storage.googleapis.com 下载，国内必然超时
+ENV CHROME_BIN=/usr/bin/chromium
+ENV CHROMEDRIVER_BIN=/usr/bin/chromedriver
+ENV SE_OFFLINE=true
+ENV SE_AVOID_BROWSER_DOWNLOAD=true
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        chromium \
+        chromium-driver \
+        fonts-wqy-zenhei \
+        fonts-liberation \
+        fonts-dejavu-core \
+        ca-certificates && \
+    rm -rf /var/lib/apt/lists/* && \
+    chromium --version && \
+    chromedriver --version
+
 CMD ["bash"]

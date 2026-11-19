@@ -1,4 +1,4 @@
-package com.xiaoyang.fileservice.domain.vo;
+package com.xiaoyang.fileapi.domain;
 
 import lombok.Getter;
 import lombok.Setter;

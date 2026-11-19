@@ -14,6 +14,8 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
@@ -34,6 +36,7 @@ public class AppBuildUtil {
             runProcess(List.of("npm", "run", "build"), nodeProjectDir);
             Path distDir = nodeProjectDir.resolve("dist");
             if (!Files.isDirectory(distDir)) {
+                log.info("构建产物目录不存在: {}", appId);
                 throw new IllegalStateException("构建产物目录不存在: " + distDir.toAbsolutePath());
             }
             Path targetDistDir = FileUtil.ensureAppDir(appId, previewDeployPath).resolve("dist");
@@ -42,6 +45,7 @@ public class AppBuildUtil {
             // 发布校验：目标目录必须存在 index.html，否则预览必然 404
             Path indexHtml = targetDistDir.resolve("index.html");
             if (!Files.exists(indexHtml)) {
+                log.info("预览发布失败，目标目录缺少 index.html: {}", appId);
                 throw new IllegalStateException("预览发布失败，目标目录缺少 index.html: " + indexHtml.toAbsolutePath());
             }
             log.info("预览发布成功，appId={}, index.html={}", appId, indexHtml.toAbsolutePath());

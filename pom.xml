@@ -24,7 +24,7 @@
         <!-- 公共组件 -->
         <module>xiaoyang-common</module>
         <!-- 文件服务 -->
-<!--        <module>xiaoyang-file</module>-->
+        <module>xiaoyang-file</module>
         <!-- 管理服务 -->
         <module>xiaoyang-admin</module>
         <!-- 门户服务 -->
@@ -63,6 +63,7 @@
         <xiaoyang-common-email.version>1.0-SNAPSHOT</xiaoyang-common-email.version>
 
         <xiaoyang-admin-api.version>1.0-SNAPSHOT</xiaoyang-admin-api.version>
+        <xiaoyang-file-api.version>1.0-SNAPSHOT</xiaoyang-file-api.version>
 
         <!--运行环境-->
         <runenv>dev</runenv>
