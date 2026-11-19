@@ -17,8 +17,8 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <!-- Spring AI 与 Spring AI Alibaba 版本必须整套对齐：
              spring-ai-alibaba 1.0.0.x 编译期依赖 Spring AI 1.0.0，混入 1.1.x 或反向混入低版本都会在运行期 NoSuchMethodError -->
-        <spring-ai.version>1.0.0</spring-ai.version>
-        <spring-ai-alibaba.version>1.0.0.2</spring-ai-alibaba.version>
+        <spring-ai.version>1.1.2</spring-ai.version>
+        <spring-ai-alibaba.version>1.1.2.0</spring-ai-alibaba.version>
     </properties>
 
     <dependencies>
@@ -114,6 +114,23 @@
         </dependency>
 
         <dependency>
+            <groupId>com.alibaba.cloud.ai</groupId>
+            <artifactId>spring-ai-alibaba-graph-core</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.seleniumhq.selenium</groupId>
+            <artifactId>selenium-java</artifactId>
+            <version>4.33.0</version>
+        </dependency>
+
+        <dependency>
+            <groupId>io.github.bonigarcia</groupId>
+            <artifactId>webdrivermanager</artifactId>
+            <version>6.1.0</version>
+        </dependency>
+
+        <dependency>
             <groupId>com.xiaoyang</groupId>
             <artifactId>xiaoyang-common-core</artifactId>
             <version>${xiaoyang-common-core.version}</version>
@@ -154,12 +171,6 @@
             <artifactId>xiaoyang-common-security</artifactId>
             <version>${xiaoyang-common-security.version}</version>
         </dependency>
-        <dependency>
-            <groupId>com.xiaoyang</groupId>
-            <artifactId>xiaoyang-admin-service</artifactId>
-            <version>1.0-SNAPSHOT</version>
-            <scope>compile</scope>
-        </dependency>
 
         <dependency>
             <groupId>com.xiaoyang</groupId>
@@ -171,6 +182,12 @@
             <groupId>com.xiaoyang</groupId>
             <artifactId>xiaoyang-common-rabbitmq</artifactId>
             <version>${xiaoyang-common-rabbitmq.version}</version>
+        </dependency>
+
+        <dependency>
+            <groupId>com.xiaoyang</groupId>
+            <artifactId>xiaoyang-file-api</artifactId>
+            <version>${xiaoyang-file-api.version}</version>
         </dependency>
     </dependencies>
 
