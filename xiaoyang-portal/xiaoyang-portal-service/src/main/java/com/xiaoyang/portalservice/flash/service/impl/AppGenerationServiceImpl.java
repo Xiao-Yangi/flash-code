@@ -115,6 +115,7 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
     @Override
     public GenerateAppResDTO appEdit(AppEditReqDTO appEditReqDTO) {
         Long appId = appEditReqDTO.getAppId();
+        Integer appType = appMapper.selectById(appId).getAppType();
         if (null == appId) {
             log.error("应用不存在");
             throw new ServiceException("应用不存在", ResultCode.ERROR.getCode());
@@ -129,9 +130,15 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
                     || Files.list(userCodeBaseDir).findAny().isEmpty()) {
                 // gitee 仓库拉取代码
                 gitHubService.pullUserAppCode(appId, userCodeBaseDir);
+                // 拉取后再次校验，防止 MCP/LLM 链路静默失败导致目录仍不存在或仍为空
+                if (!Files.exists(userCodeBaseDir)
+                        || !Files.isDirectory(userCodeBaseDir)
+                        || Files.list(userCodeBaseDir).findAny().isEmpty()) {
+                    throw new ServiceException("代码同步失败，用户代码目录未创建或为空，请检查 Gitee 仓库连接: appId=" + appId);
+                }
             }
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new ServiceException("准备用户代码目录失败: " + e.getMessage());
         }
         // 收集文件
         Map<String, String> codeFiles = readCodeFiles(userCodeBaseDir);
@@ -153,18 +160,25 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
                 .content();
         ModelOutputParser.ParsedResult parsedResult = ModelOutputParser.parse(outPut);
 
-        appMapper.update(new LambdaUpdateWrapper<App>()
-                .eq(App::getId, appId)
-                .set(App::getAppType, parsedResult.getAppType()));
+        // 编辑提示词未要求模型输出 APP_TYPE，解析结果可能为 null，从数据库兜底
+        if (parsedResult.getAppType() == null) {
+            if (appType == null) {
+                log.error("appId={} 模型未返回 APP_TYPE 且数据库中无应用类型记录", appId);
+                throw new ServiceException("无法确定应用类型，请重新生成应用", ResultCode.ERROR.getCode());
+            }
+            log.warn("appId={} 模型未返回 APP_TYPE，使用数据库记录兜底: {}", appId, appType);
+            parsedResult.setAppType(appType);
+        }
 
-        gitHubService.commit(appId, userCodeBaseDir, parsedResult.getAppType(), parsedResult.getFiles());
+        gitHubService.delete(appId);
+        gitHubService.commit(appId, userCodeBaseDir, appType, parsedResult.getFiles());
 
         try {
             Path appPath = GeneratedAppWriter.writeFiles(appId, parsedResult.getFiles());
             handelApp(appId, parsedResult, appPath);
             String previewUrl = previewHost + appId + "/#/";
 
-            return new GenerateAppResDTO(appId, previewUrl, parsedResult.getAppType());
+            return new GenerateAppResDTO(appId, previewUrl, appType);
         } catch (IOException e) {
             throw new ServiceException("应用代码写入异常：" + e.getMessage());
         }
@@ -558,6 +572,9 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
     }
 
     private Map<String, String> readCodeFiles(Path userCodeBaseDir) {
+        if (!Files.exists(userCodeBaseDir) || !Files.isDirectory(userCodeBaseDir)) {
+            throw new ServiceException("用户代码目录不存在，请先同步 Gitee 仓库代码: " + userCodeBaseDir);
+        }
         Map<String, String> files = new LinkedHashMap<>();
 
         try (Stream<Path> paths = Files.walk(userCodeBaseDir)) {
@@ -573,7 +590,7 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
                         }
                     });
         } catch (IOException e) {
-            throw new RuntimeException(e);
+            throw new ServiceException("遍历用户代码目录失败: " + userCodeBaseDir + ", 原因: " + e.getMessage());
         }
         return files;
     }
