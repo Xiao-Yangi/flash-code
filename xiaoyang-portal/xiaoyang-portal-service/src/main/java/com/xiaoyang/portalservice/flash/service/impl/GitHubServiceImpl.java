@@ -7,6 +7,7 @@ import com.xiaoyang.portalservice.flash.service.IGitHubService;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.collections4.CollectionUtils;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.ai.tool.ToolCallback;
 import org.springframework.ai.tool.ToolCallbackProvider;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -63,6 +64,13 @@ public class GitHubServiceImpl implements IGitHubService {
     @Value("${gitee.user-code.branch}")
     private String userAppCodeBranch;
 
+    /**
+     * 提交代码到 Gitee 仓库
+     * @param appId
+     * @param appPath
+     * @param appType
+     * @param files
+     */
     @Override
     public void commit(Long appId, Path appPath, Integer appType, Map<String, String> files) {
         if (files == null || files.isEmpty()) {
@@ -87,6 +95,39 @@ public class GitHubServiceImpl implements IGitHubService {
         }
         submitInBatches(appId, llmFiles, commitMessage);
         log.info("[commit] appId={} 全部文件提交完成, 文件数={}", appId, fileInfoDTOList.size());
+    }
+
+    /**
+     * 从 Gitee 仓库拉取用户应用代码
+     * @param appId
+     * @param userCodeBaseDir
+     */
+    @Override
+    public void pullUserAppCode(Long appId, Path userCodeBaseDir) {
+        try {
+            String systemPrompt = "你是一个代码同步助手，负责调用 pullUserAppCode 工具从 Gitee 仓库同步代码到本地。并且请务必调用此工具";
+            String userPrompt = String.format(
+                    "请调用 pullUserAppCode 工具，将 flash-user-code 仓库中 appId=%s 的代码同步到目录 \"%s\"。\n" +
+                            "工具参数如下：\n" +
+                            "- owner: \"%s\"\n" +
+                            "- repo: \"%s\"\n" +
+                            "- branch: \"%s\"\n" +
+                            "- appId: \"%s\"\n" +
+                            "- targetDir: \"%s\"\n" +
+                            "特别注意：请直接调用该工具并返回工具输出，不要添加其他说明。",
+                    appId, userCodeBaseDir, userAppCodeOwner, userAppCodeRpo, userAppCodeBranch, appId, userCodeBaseDir
+            );
+            String result = chatClient.prompt()
+                    .system(systemPrompt)
+                    .user(userPrompt)
+                    .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, String.valueOf(appId)))
+                    .call()
+                    .content();
+            log.debug("MCP pullUserAppCode 调用结果: {}", result);
+        } catch (Exception e) {
+            log.error("调用 MCP commitFile 失败: {}", e.getMessage(), e);
+            throw new RuntimeException("调用 MCP commitFile 失败: " + e.getMessage(), e);
+        }
     }
 
     /**

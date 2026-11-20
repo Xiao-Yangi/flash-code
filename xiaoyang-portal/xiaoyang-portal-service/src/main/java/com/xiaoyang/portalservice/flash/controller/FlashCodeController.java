@@ -2,6 +2,7 @@ package com.xiaoyang.portalservice.flash.controller;
 
 import com.xiaoyang.commoncore.utils.BeanCopyUtil;
 import com.xiaoyang.commondomain.domain.R;
+import com.xiaoyang.portalservice.flash.domain.dto.request.AppEditReqDTO;
 import com.xiaoyang.portalservice.flash.domain.dto.GenerateAppResDTO;
 import com.xiaoyang.portalservice.flash.domain.dto.RequirementsDTO;
 import com.xiaoyang.portalservice.flash.domain.vo.GenerateAppResVO;
@@ -9,10 +10,7 @@ import com.xiaoyang.portalservice.flash.domain.vo.RequirementsVO;
 import com.xiaoyang.portalservice.flash.service.IAppGenerationService;
 import com.xiaoyang.portalservice.flash.service.IRequirementsService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * @author xiaoyang
@@ -51,6 +49,19 @@ public class FlashCodeController {
     public R<GenerateAppResVO> generateApp(@RequestParam Long appId,
                                            @RequestParam String appDoc) {
         GenerateAppResDTO generateAppResDTO = appGenerationService.generateApp(appId, appDoc);
+        GenerateAppResVO generateAppResVO = new GenerateAppResVO();
+        BeanCopyUtil.copyProperties(generateAppResDTO, generateAppResVO);
+        return R.ok(generateAppResVO);
+    }
+
+    /**
+     * AI驱动应用编辑
+     * @param appEditReqDTO
+     * @return
+     */
+    @PutMapping("/apps/edit")
+    public R<GenerateAppResVO> appEdit(@RequestBody AppEditReqDTO appEditReqDTO) {
+        GenerateAppResDTO generateAppResDTO = appGenerationService.appEdit(appEditReqDTO);
         GenerateAppResVO generateAppResVO = new GenerateAppResVO();
         BeanCopyUtil.copyProperties(generateAppResDTO, generateAppResVO);
         return R.ok(generateAppResVO);

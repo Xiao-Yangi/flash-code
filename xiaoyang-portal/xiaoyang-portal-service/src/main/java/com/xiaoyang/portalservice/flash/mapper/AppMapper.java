@@ -1,7 +1,7 @@
 package com.xiaoyang.portalservice.flash.mapper;
 
 import com.xiaoyang.portalservice.flash.domain.dto.AppDTO;
-import com.xiaoyang.portalservice.flash.domain.dto.AppListReqDTO;
+import com.xiaoyang.portalservice.flash.domain.dto.request.AppListReqDTO;
 import com.xiaoyang.portalservice.flash.domain.entity.App;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;

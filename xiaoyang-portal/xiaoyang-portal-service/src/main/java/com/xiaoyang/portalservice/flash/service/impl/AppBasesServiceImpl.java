@@ -8,6 +8,8 @@ import com.xiaoyang.commondomain.domain.ResultCode;
 import com.xiaoyang.commondomain.exception.ServiceException;
 import com.xiaoyang.commonredis.service.RedisService;
 import com.xiaoyang.portalservice.flash.domain.dto.*;
+import com.xiaoyang.portalservice.flash.domain.dto.request.AppListReqDTO;
+import com.xiaoyang.portalservice.flash.domain.dto.request.ChatHistoryListReqDTO;
 import com.xiaoyang.portalservice.flash.domain.entity.App;
 import com.xiaoyang.portalservice.flash.domain.enums.AppListType;
 import com.xiaoyang.portalservice.flash.domain.enums.DeployStatus;
