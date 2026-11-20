@@ -55,4 +55,10 @@ public class App extends BaseDO implements Serializable {
      */
     @TableField("app_screenshot")
     private String appScreenshot;
+
+    /**
+     * 部署状态： 0=未部署  1=已部署
+     */
+    @TableField("deploy_status")
+    private Integer deployStatus;
 }

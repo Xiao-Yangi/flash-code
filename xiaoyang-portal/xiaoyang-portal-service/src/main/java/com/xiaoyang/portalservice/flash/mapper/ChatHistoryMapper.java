@@ -1,6 +1,7 @@
 package com.xiaoyang.portalservice.flash.mapper;
 
 import com.xiaoyang.portalservice.flash.domain.dto.ChatHistoryDTO;
+import com.xiaoyang.portalservice.flash.domain.dto.ChatHistoryListReqDTO;
 import com.xiaoyang.portalservice.flash.domain.entity.ChatHistory;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
@@ -17,4 +18,8 @@ import java.util.List;
 public interface ChatHistoryMapper extends BaseMapper<ChatHistory> {
 
     List<ChatHistory> selectTopByAppId(@Param("appId") Long appId, @Param("size") int maxMessages);
+
+    Integer selectChatHistoryCount(ChatHistoryListReqDTO chatHistoryListReqDTO);
+
+    List<ChatHistoryDTO> selectChatHistoryPage(ChatHistoryListReqDTO chatHistoryListReqDTO);
 }

@@ -9,7 +9,7 @@ import java.util.List;
 /**
  * 字符串工具类
  */
-public class StringUtil {
+public class StringUtil extends StringUtils {
 
     /**
      * 字符串匹配
