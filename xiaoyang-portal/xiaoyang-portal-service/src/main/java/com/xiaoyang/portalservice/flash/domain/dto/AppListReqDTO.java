@@ -16,5 +16,5 @@ public class AppListReqDTO extends BasePageReqDTO implements Serializable {
 
     private Long userId;
 
-    private int listType;
+    private Integer listType;
 }

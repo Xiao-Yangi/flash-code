@@ -13,4 +13,26 @@
             id desc
         limit #{size}
     </select>
+
+    <select id="selectChatHistoryCount" resultType="java.lang.Integer"
+            parameterType="com.xiaoyang.portalservice.flash.domain.dto.ChatHistoryListReqDTO">
+        SELECT
+            count(1)
+        FROM
+            chat_history
+        WHERE app_id = #{appId}
+    </select>
+
+    <select id="selectChatHistoryPage" resultType="com.xiaoyang.portalservice.flash.domain.dto.ChatHistoryDTO"
+            parameterType="com.xiaoyang.portalservice.flash.domain.dto.ChatHistoryListReqDTO">
+        SELECT
+            id, app_id, msg_role, content
+        FROM
+            chat_history
+        WHERE
+            app_id = #{appId}
+        ORDER BY
+            id ASC
+            limit #{offset}, #{pageSize}
+    </select>
 </mapper>
