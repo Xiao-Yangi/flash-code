@@ -3,6 +3,7 @@ package com.xiaoyang.adminservice.user.service;
 import com.xiaoyang.adminapi.appuser.domain.dto.AppUserDTO;
 import com.xiaoyang.adminapi.appuser.domain.dto.AppUserListReqDTO;
 import com.xiaoyang.adminapi.appuser.domain.dto.UserEditReqDTO;
+import com.xiaoyang.commoncore.domain.dto.BasePageDTO;
 import com.xiaoyang.commondomain.domain.vo.BasePageVO;
 
 import java.util.List;
@@ -53,7 +54,7 @@ public interface IAppUserService {
      * @param appUserListReqDTO
      * @return
      */
-    BasePageVO<AppUserDTO> list(AppUserListReqDTO appUserListReqDTO);
+    BasePageDTO<AppUserDTO> list(AppUserListReqDTO appUserListReqDTO);
 
     /**
      * 根据用户id查询用户

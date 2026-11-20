@@ -1,8 +1,12 @@
 package com.xiaoyang.portalservice.flash.mapper;
 
+import com.xiaoyang.portalservice.flash.domain.dto.AppDTO;
+import com.xiaoyang.portalservice.flash.domain.dto.AppListReqDTO;
 import com.xiaoyang.portalservice.flash.domain.entity.App;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;
+
+import java.util.List;
 
 /**
  * 应用信息表 Mapper 接口
@@ -12,4 +16,7 @@ import org.apache.ibatis.annotations.Mapper;
 @Mapper
 public interface AppMapper extends BaseMapper<App> {
 
+    Integer selectAppsCount(AppListReqDTO appListReqDTO);
+
+    List<AppDTO> selectPage(AppListReqDTO appListReqDTO);
 }
