@@ -4,6 +4,8 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.dockerjava.api.DockerClient;
 import com.xiaoyang.commondomain.domain.ResultCode;
 import com.xiaoyang.commondomain.exception.ServiceException;
+import com.xiaoyang.commonredis.service.RedisService;
+import com.xiaoyang.portalservice.flash.constants.AppConstants;
 import com.xiaoyang.portalservice.flash.domain.dto.request.AppEditReqDTO;
 import com.xiaoyang.portalservice.flash.domain.dto.GenerateAppResDTO;
 import com.xiaoyang.portalservice.flash.domain.entity.App;
@@ -53,6 +55,10 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
     @Autowired
     private DockerClient dockerClient;
 
+    /** 【修改点】注入 RedisService，用于更新 DB 后失效应用详情缓存 */
+    @Autowired
+    private RedisService redisService;
+
     @Autowired
     private VectorStore vectorStore;
 
@@ -100,6 +106,8 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
             appMapper.update(new LambdaUpdateWrapper<App>()
                     .eq(App::getId, appId)
                     .set(App::getPreviewUrl, previewUrl));
+
+            redisService.deleteObject(AppConstants.APP_DETAIL_CACHE_KEY + appId);
 
             return new GenerateAppResDTO(appId, previewUrl, parse.getAppType());
         } catch (IOException e) {

@@ -6,6 +6,8 @@ import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.dockerjava.api.DockerClient;
 import com.xiaoyang.commondomain.domain.ResultCode;
 import com.xiaoyang.commondomain.exception.ServiceException;
+import com.xiaoyang.commonredis.service.RedisService;
+import com.xiaoyang.portalservice.flash.constants.AppConstants;
 import com.xiaoyang.portalservice.flash.domain.entity.App;
 import com.xiaoyang.portalservice.flash.mapper.AppMapper;
 import com.xiaoyang.portalservice.flash.utils.AppBuildUtil;
@@ -34,14 +36,14 @@ public class BuildPreviewAgent implements NodeAction {
 
     private AppMapper appMapper;
 
-    public BuildPreviewAgent(DockerClient dockerClient,
-                             String containerName,
-                             String previewHost,
-                             AppMapper appMapper) {
+    private RedisService redisService;
+
+    public BuildPreviewAgent(DockerClient dockerClient, String containerName, String previewHost, AppMapper appMapper, RedisService redisService) {
         this.dockerClient = dockerClient;
         this.containerName = containerName;
         this.previewHost = previewHost;
         this.appMapper = appMapper;
+        this.redisService = redisService;
     }
 
     @Override
@@ -79,6 +81,9 @@ public class BuildPreviewAgent implements NodeAction {
             appMapper.update(new LambdaUpdateWrapper<App>()
                     .eq(App::getId, appId)
                     .set(App::getPreviewUrl, previewUrl));
+
+            log.info("删除应用详情缓存：{}", appId);
+            redisService.deleteObject(AppConstants.APP_DETAIL_CACHE_KEY + appId);
 
             result.put("previewUrl", previewUrl);
             result.put("buildPreview", true);
