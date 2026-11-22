@@ -2,6 +2,9 @@ package com.xiaoyang.portalservice.flash.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
 import com.github.dockerjava.api.DockerClient;
+import com.github.dockerjava.api.command.CreateContainerResponse;
+import com.github.dockerjava.api.exception.ConflictException;
+import com.github.dockerjava.api.model.*;
 import com.xiaoyang.commondomain.domain.ResultCode;
 import com.xiaoyang.commondomain.exception.ServiceException;
 import com.xiaoyang.commonredis.service.RedisService;
@@ -9,6 +12,10 @@ import com.xiaoyang.portalservice.flash.constants.AppConstants;
 import com.xiaoyang.portalservice.flash.domain.dto.request.AppEditReqDTO;
 import com.xiaoyang.portalservice.flash.domain.dto.GenerateAppResDTO;
 import com.xiaoyang.portalservice.flash.domain.entity.App;
+import com.xiaoyang.portalservice.flash.domain.entity.ContainerCreationResult;
+import com.xiaoyang.portalservice.flash.domain.entity.DockerBindConfig;
+import com.xiaoyang.portalservice.flash.domain.enums.DeployStatus;
+import com.xiaoyang.portalservice.flash.domain.enums.PreviewDeployPath;
 import com.xiaoyang.portalservice.flash.mapper.AppMapper;
 import com.xiaoyang.portalservice.flash.service.IAppGenerationService;
 import com.xiaoyang.portalservice.flash.service.IGitHubService;
@@ -37,6 +44,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.Stream;
 
 @Slf4j
@@ -77,6 +85,23 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
     @Value("${vscode.port}")
     private int vscodePort;
 
+    @Value("${app.deploy.host}")
+    private String deployHost;
+
+    @Value("${app.deploy.containerName}")
+    private String deployContainerName;
+
+    @Value("${app.deploy.deployPath}")
+    private String deployPath;
+
+    @Value("${app.deploy.nginxPath}")
+    private String nginxPath;
+
+    @Value("${app.deploy.maxRetries:10}")
+    private int maxRetries;
+
+    @Value("${app.imageName}")
+    private String imageName;
 
     /**
      * 根据需求文档生成应用
@@ -104,7 +129,7 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
             gitHubService.commit(appId, appPath, parse.getAppType(), parse.getFiles());
 
             // 5. 编译运行 预览
-            handelApp(appId, parse.getAppType(), appPath);
+            handelApp(appId, parse.getAppType(), appPath, PreviewDeployPath.PREVIEW.getPath());
 
             String previewUrl = previewHost + appId + "/#/";
             // 6. 存储预览地址
@@ -188,7 +213,7 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
 
         try {
             Path appPath = GeneratedAppWriter.writeFiles(appId, parsedResult.getFiles());
-            handelApp(appId, parsedResult.getAppType(), appPath);
+            handelApp(appId, parsedResult.getAppType(), appPath, PreviewDeployPath.PREVIEW.getPath());
             String previewUrl = previewHost + appId + "/#/";
 
             return new GenerateAppResDTO(appId, previewUrl, appType);
@@ -255,12 +280,159 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
 
             gitHubService.delete(appId);
             gitHubService.commit(appId, userCodeBaseDir, app.getAppType(), codeFiles);
-            handelApp(appId, app.getAppType(), userCodeBaseDir);
+            handelApp(appId, app.getAppType(), userCodeBaseDir, PreviewDeployPath.PREVIEW.getPath());
         } catch (IOException e) {
             throw new RuntimeException(e);
         }
 
         return true;
+    }
+
+    /**
+     * 部署应用
+     * @param appId
+     * @return
+     */
+    @Override
+    public String deployApp(Long appId) {
+        App app = appMapper.selectById(appId);
+        if (null == app) {
+            log.error("应用不存在：{}", appId);
+            throw new ServiceException("应用不存在", ResultCode.ERROR.getCode());
+        }
+        // 如果已部署，则直接返回
+        if (Objects.equals(DeployStatus.DEPLOYED.getValue(), app.getDeployStatus())) {
+            return app.getAppUrl();
+        }
+
+        // 如果未部署，则部署
+        String userDir = System.getProperty("user.dir");
+        Path userCodeBaseDir = Paths.get(userDir, "user-code/" + appId).toAbsolutePath();
+        try {
+            // 如果用户代码目录不存在，则从 Gitee 拉取代码
+            if (!Files.exists(userCodeBaseDir)
+                    || !Files.isDirectory(userCodeBaseDir)
+                    || Files.list(userCodeBaseDir).findAny().isEmpty()) {
+                // gitee 仓库拉取代码
+                gitHubService.pullUserAppCode(appId, userCodeBaseDir);
+                // 拉取后再次校验，防止 MCP/LLM 链路静默失败导致目录仍不存在或仍为空
+                if (!Files.exists(userCodeBaseDir)
+                        || !Files.isDirectory(userCodeBaseDir)
+                        || Files.list(userCodeBaseDir).findAny().isEmpty()) {
+                    throw new ServiceException("代码同步失败，用户代码目录未创建或为空，请检查 Gitee 仓库连接: appId=" + appId);
+                }
+            }
+            // 获取应用类型
+            Integer appType = app.getAppType();
+            // 创建容器
+            int containerPort = createContainer(appId);
+            // 部署应用
+            handelApp(appId, appType, userCodeBaseDir, PreviewDeployPath.DEPLOY.getPath());
+            // 生成应用URL
+            String appUrl = deployHost + ":" + containerPort + "/deploy/" + appId + "/#/";
+            app.setAppUrl(appUrl);
+            app.setDeployStatus(DeployStatus.DEPLOYED.getValue());
+            appMapper.updateById(app);
+            return appUrl;
+        } catch (IOException e) {
+            throw new ServiceException("部署应用失败: " + e.getMessage());
+        }
+    }
+
+    private int createContainer(Long appId) {
+        String containerName = deployContainerName + "-" + appId;
+        int port = generatePort(appId);
+        DockerBindConfig dockerBindConfig = createDockerBindConfig(appId);
+        ContainerCreationResult result = createContainerWithRetry(appId, imageName, containerName, port, dockerBindConfig);
+        if (!result.isSuccess()) {
+            throw new ServiceException(
+                    String.format("无法创建容器：无可用端口，appId=%d", appId),
+                    ResultCode.ERROR.getCode());
+        }
+        return result.getPort();
+    }
+
+    private ContainerCreationResult createContainerWithRetry(Long appId, String imageName, String containerName,
+                                                             int initialPort, DockerBindConfig bindConfig) {
+        Exception lastException = null;
+
+        for (int attempt = 0; attempt < maxRetries; attempt++) {
+            try {
+                String containerId = createAndStartDockerContainer(
+                        imageName, containerName, initialPort, bindConfig);
+
+                return ContainerCreationResult.success(containerId, initialPort);
+
+            } catch (Exception e) {
+                if (isPortConflictError(e)) {
+                    log.warn("端口 {} 被占用，appId={}, 尝试 {}/{}",
+                            initialPort, appId, attempt + 1, maxRetries);
+                    lastException = e;
+                    initialPort = calculateNextPort(initialPort);
+                } else {
+                    // 非端口冲突错误，直接抛出
+                    log.error("创建容器失败，appId={}, 端口={}", appId, initialPort, e);
+                    throw new ServiceException(
+                            "创建容器失败: " + e.getMessage(),
+                            ResultCode.ERROR.getCode());
+                }
+            }
+        }
+
+        log.error("端口重试耗尽，appId={}, 尝试次数: {}", appId, maxRetries);
+        return ContainerCreationResult.failure(lastException);
+    }
+
+    private int calculateNextPort(int currentPort) {
+        return 5000 + ((currentPort - 5000 + 1) % 3000);
+    }
+
+    private boolean isPortConflictError(Exception e) {
+        String errorMsg = e.getMessage() != null ? e.getMessage().toLowerCase() : "";
+        return errorMsg.contains("port")
+                || errorMsg.contains("bind")
+                || errorMsg.contains("already in use")
+                || errorMsg.contains("address already in use")
+                || e instanceof ConflictException;
+    }
+
+    private DockerBindConfig createDockerBindConfig(Long appId) {
+        String appDeployDir = Paths.get(deployPath, appId.toString()).toString();
+        Volume deployVolume = new Volume("/workspace/user-deploy/" + appId);
+        Bind deployBind = new Bind(appDeployDir.toString(), deployVolume, AccessMode.rw);
+
+        Volume nginxConfVolume = new Volume("/etc/nginx/nginx.conf");
+        Bind nginxConfBind = new Bind(nginxPath, nginxConfVolume, AccessMode.rw);
+        ExposedPort nginxPort = ExposedPort.tcp(80);
+        return new DockerBindConfig(deployBind, nginxConfBind, nginxPort);
+    }
+
+    private String createAndStartDockerContainer(String imageName, String containerName,
+                                                 int port, DockerBindConfig bindConfig) {
+        Ports portBindings = new Ports();
+        portBindings.bind(bindConfig.getNginxPort(), Ports.Binding.bindPort(port));
+
+        HostConfig hostConfig = HostConfig.newHostConfig()
+                .withPortBindings(portBindings)
+                .withBinds(bindConfig.getDeployBind(), bindConfig.getNginxConfBind())
+                .withRestartPolicy(RestartPolicy.unlessStoppedRestart());
+
+        CreateContainerResponse created = dockerClient.createContainerCmd(imageName)
+                .withName(containerName)
+                .withHostConfig(hostConfig)
+                .withExposedPorts(bindConfig.getNginxPort())
+                .exec();
+
+        String containerId = created.getId();
+        dockerClient.startContainerCmd(containerId).exec();
+
+        return containerId;
+    }
+
+    private static int generatePort(Long appId) {
+        int port = 5000 + (int) ((appId * 3001L) % 3000);
+        log.debug("为 appId {} 生成端口: {}", appId, port);
+        return port;
     }
 
     /**
@@ -361,19 +533,19 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
         return merged;
     }
 
-    private void handelApp(Long appId, Integer appType, Path appPath) throws IOException {
+    private void handelApp(Long appId, Integer appType, Path appPath, String previewDeployPath) throws IOException {
         switch (appType) {
             case 0:
                 // 处理HTML应用
-                handleHtmlApp(appId, appPath);
+                handleHtmlApp(appId, appPath, previewDeployPath);
                 break;
             case 1:
                 // 处理Vue3应用
-                handleVueApp(appId, appPath);
+                handleVueApp(appId, appPath, previewDeployPath);
                 break;
             case 2:
                 // 处理Vue3 + SpringBoot应用
-                handleVueSpringApp(appId, appPath);
+                handleVueSpringApp(appId, appPath, previewDeployPath);
                 break;
             default:
                 throw new ServiceException("不支持应用类型:" + appType, ResultCode.ERROR.getCode());
@@ -485,9 +657,9 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
      * @param appPath 应用路径
      * @return 预览URL
      */
-    private void handleHtmlApp(Long appId, Path appPath) throws IOException {
+    private void handleHtmlApp(Long appId, Path appPath, String previewDeployPath) throws IOException {
         // 创建dist 目录，使目录结构一致
-        Path targetPath = FileUtil.ensureAppDir(appId, "user-preview").resolve("dist");
+        Path targetPath = FileUtil.ensureAppDir(appId, previewDeployPath).resolve("dist");
         log.info("targetPath: {}", targetPath);
 
         if (!Files.exists(targetPath)) {
@@ -514,9 +686,9 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
      * @param appPath
      * @throws IOException
      */
-    private void handleVueApp(Long appId, Path appPath) throws IOException {
+    private void handleVueApp(Long appId, Path appPath, String previewDeployPath) throws IOException {
         ensureFrontendComplete(appId, appPath);
-        AppBuildUtil.buildVuePro(appId, appPath, "user-preview");
+        AppBuildUtil.buildVuePro(appId, appPath, previewDeployPath);
     }
 
     /**
@@ -525,12 +697,12 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
      * @param appPath
      * @throws IOException
      */
-    private void handleVueSpringApp(Long appId, Path appPath) throws IOException {
+    private void handleVueSpringApp(Long appId, Path appPath, String previewDeployPath) throws IOException {
         // 处理前端
         // 1. 进入前端工程目录
         Path frontendPath = appPath.resolve("frontend");
         ensureFrontendComplete(appId, frontendPath);
-        AppBuildUtil.buildVuePro(appId, frontendPath, "user-preview");
+        AppBuildUtil.buildVuePro(appId, frontendPath, previewDeployPath);
 
         // 处理后端
         // 1. 进入后端项目目录

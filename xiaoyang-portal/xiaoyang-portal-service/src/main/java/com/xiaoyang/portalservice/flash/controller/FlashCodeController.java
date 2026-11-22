@@ -9,7 +9,9 @@ import com.xiaoyang.portalservice.flash.domain.vo.GenerateAppResVO;
 import com.xiaoyang.portalservice.flash.domain.vo.RequirementsVO;
 import com.xiaoyang.portalservice.flash.service.IAppGenerationService;
 import com.xiaoyang.portalservice.flash.service.IRequirementsService;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -86,5 +88,15 @@ public class FlashCodeController {
     @PostMapping("/app/complete-edit")
     public R<Boolean> completeEdit(@RequestBody AppEditReqDTO appEditReqDTO) {
         return R.ok(appGenerationService.completeEdit(appEditReqDTO.getAppId()));
+    }
+
+    /**
+     * 部署应用
+     * @param appReqDTO
+     * @return
+     */
+    @PostMapping("/apps/deploy")
+    public R<String> deployApp(@RequestBody @Validated AppEditReqDTO appReqDTO) {
+        return R.ok(appGenerationService.deployApp(appReqDTO.getAppId()));
     }
 }
