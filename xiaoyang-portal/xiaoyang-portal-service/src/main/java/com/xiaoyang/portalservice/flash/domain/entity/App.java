@@ -47,6 +47,9 @@ public class App extends BaseDO implements Serializable {
     @TableField("app_type")
     private Integer appType;
 
+    /**
+     * 预览地址
+     */
     @TableField("preview_url")
     private String previewUrl;
 
@@ -61,4 +64,10 @@ public class App extends BaseDO implements Serializable {
      */
     @TableField("deploy_status")
     private Integer deployStatus;
+
+    /**
+     * 部署地址
+     */
+    @TableField("app_url")
+    private String appUrl;
 }
