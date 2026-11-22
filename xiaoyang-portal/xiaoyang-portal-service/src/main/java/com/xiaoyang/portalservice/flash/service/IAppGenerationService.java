@@ -7,4 +7,8 @@ public interface IAppGenerationService {
     GenerateAppResDTO generateApp(Long appId, String appDoc);
 
     GenerateAppResDTO appEdit(AppEditReqDTO appEditReqDTO);
+
+    String vsCodeEdit(Long appId);
+
+    Boolean completeEdit(Long appId);
 }

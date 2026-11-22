@@ -55,7 +55,6 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
     @Autowired
     private DockerClient dockerClient;
 
-    /** 【修改点】注入 RedisService，用于更新 DB 后失效应用详情缓存 */
     @Autowired
     private RedisService redisService;
 
@@ -71,6 +70,12 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
     /** 每批生成的文件数量，越小越不容易截断，但调用次数越多 */
     @Value("${app.generate.batch-files:3}")
     private int batchFiles;
+
+    @Value("${vscode.host}")
+    private String vscodeHost;
+
+    @Value("${vscode.port}")
+    private int vscodePort;
 
 
     /**
@@ -99,7 +104,7 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
             gitHubService.commit(appId, appPath, parse.getAppType(), parse.getFiles());
 
             // 5. 编译运行 预览
-            handelApp(appId, parse, appPath);
+            handelApp(appId, parse.getAppType(), appPath);
 
             String previewUrl = previewHost + appId + "/#/";
             // 6. 存储预览地址
@@ -183,13 +188,79 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
 
         try {
             Path appPath = GeneratedAppWriter.writeFiles(appId, parsedResult.getFiles());
-            handelApp(appId, parsedResult, appPath);
+            handelApp(appId, parsedResult.getAppType(), appPath);
             String previewUrl = previewHost + appId + "/#/";
 
             return new GenerateAppResDTO(appId, previewUrl, appType);
         } catch (IOException e) {
             throw new ServiceException("应用代码写入异常：" + e.getMessage());
         }
+    }
+
+    /**
+     * VSCode 编辑器打开应用
+     * @param appId
+     * @return
+     */
+    @Override
+    public String vsCodeEdit(Long appId) {
+        if (null == appId) {
+            log.error("应用不存在");
+            throw new ServiceException("应用不存在", ResultCode.ERROR.getCode());
+        }
+        log.info("编辑应用：{}", appId);
+
+        String userDir = System.getProperty("user.dir");
+        Path userCodeBaseDir = Paths.get(userDir, "user-code/" + appId).toAbsolutePath();
+        try {
+            if (!Files.exists(userCodeBaseDir)
+                    || !Files.isDirectory(userCodeBaseDir)
+                    || Files.list(userCodeBaseDir).findAny().isEmpty()) {
+                // gitee 仓库拉取代码
+                gitHubService.pullUserAppCode(appId, userCodeBaseDir);
+                // 拉取后再次校验，防止 MCP/LLM 链路静默失败导致目录仍不存在或仍为空
+                if (!Files.exists(userCodeBaseDir)
+                        || !Files.isDirectory(userCodeBaseDir)
+                        || Files.list(userCodeBaseDir).findAny().isEmpty()) {
+                    throw new ServiceException("代码同步失败，用户代码目录未创建或为空，请检查 Gitee 仓库连接: appId=" + appId);
+                }
+            }
+        } catch (IOException e) {
+            throw new ServiceException("准备用户代码目录失败: " + e.getMessage());
+        }
+        log.info("VSCode 编辑器打开应用：{}", appId);
+        return vscodeHost + ":" + vscodePort + "/?folder=/home/workspace/" + appId;
+    }
+
+    /**
+     * 完成编辑
+     * @param appId
+     * @return
+     */
+    @Override
+    public Boolean completeEdit(Long appId) {
+        if (null == appId) {
+            log.error("appId为空：{}", appId);
+            throw new ServiceException("应用不存在", ResultCode.ERROR.getCode());
+        }
+        App app = appMapper.selectById(appId);
+        if (null == app) {
+            log.error("应用不存在：{}", appId);
+            throw new ServiceException("应用不存在", ResultCode.ERROR.getCode());
+        }
+        try {
+            String userDir = System.getProperty("user.dir");
+            Path userCodeBaseDir = Paths.get(userDir, "user-code/" + appId).toAbsolutePath();
+            Map<String, String> codeFiles = readCodeFiles(userCodeBaseDir);
+
+            gitHubService.delete(appId);
+            gitHubService.commit(appId, userCodeBaseDir, app.getAppType(), codeFiles);
+            handelApp(appId, app.getAppType(), userCodeBaseDir);
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+
+        return true;
     }
 
     /**
@@ -290,8 +361,8 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
         return merged;
     }
 
-    private void handelApp(Long appId, ModelOutputParser.ParsedResult parse, Path appPath) throws IOException {
-        switch (parse.getAppType()) {
+    private void handelApp(Long appId, Integer appType, Path appPath) throws IOException {
+        switch (appType) {
             case 0:
                 // 处理HTML应用
                 handleHtmlApp(appId, appPath);
@@ -305,7 +376,7 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
                 handleVueSpringApp(appId, appPath);
                 break;
             default:
-                throw new ServiceException("不支持应用类型:" + parse.getAppType(), ResultCode.ERROR.getCode());
+                throw new ServiceException("不支持应用类型:" + appType, ResultCode.ERROR.getCode());
         }
     }
 

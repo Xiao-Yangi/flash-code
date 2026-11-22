@@ -66,4 +66,25 @@ public class FlashCodeController {
         BeanCopyUtil.copyProperties(generateAppResDTO, generateAppResVO);
         return R.ok(generateAppResVO);
     }
+
+    /**
+     * 获取代码
+     * @param vsCodeEditReqDTO
+     * @return
+     */
+    @PostMapping("/apps/vscode/edit")
+    public R<String> vsCodeEdit(@RequestBody AppEditReqDTO vsCodeEditReqDTO) {
+        return R.ok(appGenerationService.vsCodeEdit(vsCodeEditReqDTO.getAppId()));
+    }
+
+    /**
+     * 完成应用编辑
+     *
+     * @param appEditReqDTO
+     * @return
+     */
+    @PostMapping("/app/complete-edit")
+    public R<Boolean> completeEdit(@RequestBody AppEditReqDTO appEditReqDTO) {
+        return R.ok(appGenerationService.completeEdit(appEditReqDTO.getAppId()));
+    }
 }
