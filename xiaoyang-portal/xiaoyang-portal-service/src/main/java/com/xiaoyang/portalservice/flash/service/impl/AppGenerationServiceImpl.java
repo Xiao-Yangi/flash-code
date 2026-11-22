@@ -42,6 +42,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -106,6 +107,19 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
 
     @Value("${spring.ai.dashscope.chat.options.model}")
     private String chatModelName;
+
+    /**
+     * prompt 体积预算（字符），防止请求体超过 DashScope 16MB 上限（HTTP 413）。
+     * 代码以 ASCII 为主，2M 字符约 2-4MB 字节，加上聊天记忆与系统提示也远低于 16MB。
+     */
+    @Value("${app.edit.max-prompt-chars:2000000}")
+    private int maxPromptChars;
+
+    /**
+     * 单文件纳入 prompt 的上限（字符），超大的锁定文件/产物文件对定点编辑无价值。
+     */
+    @Value("${app.edit.max-file-chars:262144}")
+    private int maxFileChars;
 
     /**
      * 根据需求文档生成应用
@@ -200,11 +214,6 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
                         .param(TokenUsageAdvisor.TAG_APP_ID, appId)
                         .param(TokenUsageAdvisor.TAG_USER_ID, app.getUserId())
                         .param(TokenUsageAdvisor.TAG_MODEL, chatModelName))
-                .advisors(QuestionAnswerAdvisor
-                        .builder(vectorStore)
-                        .searchRequest(SearchRequest.builder().build())
-                        .build()
-                )
                 .call()
                 .content();
         ModelOutputParser.ParsedResult parsedResult = ModelOutputParser.parse(outPut);
@@ -841,14 +850,28 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
             throw new ServiceException("用户代码目录不存在，请先同步 Gitee 仓库代码: " + userCodeBaseDir);
         }
         Map<String, String> files = new LinkedHashMap<>();
+        long[] usedBudget = {0};
+        List<String> skipped = new ArrayList<>();
 
         try (Stream<Path> paths = Files.walk(userCodeBaseDir)) {
             paths.filter(Files::isRegularFile)
+                    .filter(p -> !isJunkPath(p))
                     .filter(p -> isCodeFile(p))
                     .forEach(p -> {
                         try {
                             String relativePath = userCodeBaseDir.relativize(p).toString().replace('\\', '/');
                             String content = Files.readString(p, StandardCharsets.UTF_8);
+                            // 单文件过大：package-lock.json、构建产物等对定点编辑无价值
+                            if (content.length() > maxFileChars) {
+                                skipped.add(relativePath + "(文件过大" + content.length() + "字符)");
+                                return;
+                            }
+                            // 总预算耗尽：保护 DashScope 16MB 请求体上限
+                            if (usedBudget[0] + content.length() > maxPromptChars) {
+                                skipped.add(relativePath + "(预算耗尽)");
+                                return;
+                            }
+                            usedBudget[0] += content.length();
                             files.put(relativePath, content);
                         } catch (IOException e) {
                             log.warn("读取文件失败: {}", p, e);
@@ -857,7 +880,25 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
         } catch (IOException e) {
             throw new ServiceException("遍历用户代码目录失败: " + userCodeBaseDir + ", 原因: " + e.getMessage());
         }
+        if (!skipped.isEmpty()) {
+            log.warn("编辑 prompt 体积预算限制，跳过 {} 个文件: {}", skipped.size(), skipped);
+        }
         return files;
+    }
+
+    /**
+     * 无需进入模型的目录/文件：依赖目录、构建产物、锁文件。
+     */
+    private boolean isJunkPath(Path path) {
+        for (Path part : path) {
+            String name = part.toString();
+            if (name.equals("node_modules") || name.equals("dist") || name.equals("target")
+                    || name.equals("build") || name.equals(".git") || name.equals(".idea")) {
+                return true;
+            }
+        }
+        String fileName = path.getFileName().toString().toLowerCase();
+        return fileName.equals("package-lock.json") || fileName.equals("yarn.lock") || fileName.equals("pnpm-lock.yaml");
     }
 
     private boolean isCodeFile(Path path) {
