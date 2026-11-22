@@ -8,6 +8,7 @@ CREATE TABLE `app` (
     `preview_url`    varchar(50)  NOT NULL COMMENT '应用预览地址',
     `app_screenshot` varchar(100) DEFAULT NULL COMMENT '应用封面',
     `deploy_status`  tinyint(1) NOT NULL DEFAULT '0' COMMENT '部署状态：0=未部署，1=已部署',
+    `app_url`    varchar(100)  NOT NULL COMMENT '部署成功后应⽤访问网址'
     PRIMARY KEY (`id`),
     KEY `idx_apps_user` (`user_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=10000001 DEFAULT CHARSET=utf8mb4 COMMENT='应用信息表'
