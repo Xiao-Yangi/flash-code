@@ -60,7 +60,7 @@ mybatis-plus:
     mapperLocations: classpath*:mapper/**.xml
     configuration:
       log-impl: org.apache.ibatis.logging.stdout.StdOutImpl','a4ca7eb86104d59ec129be53c3ad805d',now(),now(),'nacos','172.18.0.1','通用mysql公共配置','flashcode-test','','','','yaml','',''),
-                                                                                                                                                                             ('bite-gateway-test.yaml','DEFAULT_GROUP','spring:
+                                                                                                                                                                             ('xiaoyang-gateway-test.yaml','DEFAULT_GROUP','spring:
   cloud:
     gateway:
       discovery:

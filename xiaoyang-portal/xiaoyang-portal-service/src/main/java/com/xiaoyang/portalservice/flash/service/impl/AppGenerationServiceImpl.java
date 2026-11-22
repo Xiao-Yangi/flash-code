@@ -8,6 +8,7 @@ import com.github.dockerjava.api.model.*;
 import com.xiaoyang.commondomain.domain.ResultCode;
 import com.xiaoyang.commondomain.exception.ServiceException;
 import com.xiaoyang.commonredis.service.RedisService;
+import com.xiaoyang.portalservice.flash.advisor.TokenUsageAdvisor;
 import com.xiaoyang.portalservice.flash.constants.AppConstants;
 import com.xiaoyang.portalservice.flash.domain.dto.request.AppEditReqDTO;
 import com.xiaoyang.portalservice.flash.domain.dto.GenerateAppResDTO;
@@ -103,9 +104,11 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
     @Value("${app.imageName}")
     private String imageName;
 
+    @Value("${spring.ai.dashscope.chat.options.model}")
+    private String chatModelName;
+
     /**
      * 根据需求文档生成应用
-     *
      * @param appId
      * @param appDoc
      * @return
@@ -113,7 +116,12 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
     @Override
     public GenerateAppResDTO generateApp(Long appId, String appDoc) {
         // 1. 生成代码：两阶段（先规划清单，再分批生成），失败回退单次生成
-        ModelOutputParser.ParsedResult parse = generateAppCode(appId, appDoc);
+        App app = appMapper.selectById(appId);
+        if (null == app) {
+            log.error("appId:{} 不存在", appId);
+            throw new ServiceException("应用不存在", ResultCode.ERROR.getCode());
+        }
+        ModelOutputParser.ParsedResult parse = generateAppCode(appId, appDoc, app.getUserId());
 
         // 2. 存储应用类型
         appMapper.update(new LambdaUpdateWrapper<App>()
@@ -154,7 +162,8 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
     public GenerateAppResDTO appEdit(AppEditReqDTO appEditReqDTO) {
         Long appId = appEditReqDTO.getAppId();
         Integer appType = appMapper.selectById(appId).getAppType();
-        if (null == appId) {
+        App app = appMapper.selectById(appId);
+        if (null == app) {
             log.error("应用不存在");
             throw new ServiceException("应用不存在", ResultCode.ERROR.getCode());
         }
@@ -187,8 +196,10 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
         String outPut = chatClient.prompt()
                 .system(systemPrompt)
                 .user(userPrompt)
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID,
-                        String.valueOf(appId)))
+                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, String.valueOf(appId))
+                        .param(TokenUsageAdvisor.TAG_APP_ID, appId)
+                        .param(TokenUsageAdvisor.TAG_USER_ID, app.getUserId())
+                        .param(TokenUsageAdvisor.TAG_MODEL, chatModelName))
                 .advisors(QuestionAnswerAdvisor
                         .builder(vectorStore)
                         .searchRequest(SearchRequest.builder().build())
@@ -441,7 +452,7 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
      * 主路径：规划文件清单 → 按批生成内容（单次输出被压缩，避免截断）→ 缺失文件逐个补齐。
      * 兜底路径：规划失败时退回原来的一次性生成。
      */
-    private ModelOutputParser.ParsedResult generateAppCode(Long appId, String appDoc) {
+    private ModelOutputParser.ParsedResult generateAppCode(Long appId, String appDoc, Long userId) {
         try {
             AppCodeGenerator.Plan plan = AppCodeGenerator.plan(chatClient, appId, appDoc);
             if (!plan.valid()) {
@@ -457,7 +468,7 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
         } catch (Exception e) {
             log.warn("appId={} 两阶段生成失败，回退单次生成: {}", appId, e.toString(), e);
             String outPut = generateAppWithAI(
-                    composeUserPrompt(appDoc), String.valueOf(appId), composeSystemPrompt(appId));
+                    composeUserPrompt(appDoc), String.valueOf(appId), composeSystemPrompt(appId), appId, userId);
             ModelOutputParser.ParsedResult parsed = ModelOutputParser.parse(outPut);
 
             // 输出截断防御：类型是 Vue+Spring 却没有任何 backend/ 文件，说明中途被截断
@@ -635,10 +646,13 @@ public class AppGenerationServiceImpl implements IAppGenerationService {
      * @param systemPrompt 系统提示词
      * @return
      */
-    private String generateAppWithAI(String userPrompt, String conversationId, String systemPrompt) {
+    private String generateAppWithAI(String userPrompt, String conversationId, String systemPrompt, Long appId, Long userId) {
         String outPut = chatClient.prompt()
                 .system(systemPrompt) // 系统提示词
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
+                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId)
+                        .param(TokenUsageAdvisor.TAG_APP_ID, appId)
+                        .param(TokenUsageAdvisor.TAG_USER_ID, userId)
+                        .param(TokenUsageAdvisor.TAG_MODEL, chatModelName))
                 .user(userPrompt) // 用户输入提示词
                 .advisors(QuestionAnswerAdvisor
                         .builder(vectorStore)

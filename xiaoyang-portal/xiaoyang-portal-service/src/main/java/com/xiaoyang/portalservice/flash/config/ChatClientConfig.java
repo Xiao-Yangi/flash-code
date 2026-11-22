@@ -1,6 +1,7 @@
 package com.xiaoyang.portalservice.flash.config;
 
 import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
+import com.xiaoyang.portalservice.flash.advisor.TokenUsageAdvisor;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
@@ -19,15 +20,14 @@ public class ChatClientConfig {
     public ChatClient chatClient(ChatModel chatModel,
                                  RedisDbChatMemoryConfig chatMemory,
                                  List<ToolCallbackProvider> toolCallbackProviders,
+                                 TokenUsageAdvisor tokenUsageAdvisor,
                                  @Value("${app.generate.max-token:8192}") Integer maxToken) {
         MessageChatMemoryAdvisor memoryAdvisor = MessageChatMemoryAdvisor.builder(chatMemory).build();
         ChatClient.Builder builder = ChatClient.builder(chatModel)
-                .defaultAdvisors(memoryAdvisor, new SimpleLoggerAdvisor())
+                .defaultAdvisors(memoryAdvisor, new SimpleLoggerAdvisor(), tokenUsageAdvisor)
                 .defaultOptions(
                         DashScopeChatOptions.builder()
                                 .withMultiModel(true)
-                                // 生成 Vue+Spring 全量代码输出很长，不显式放大会在后半段被截断
-                                // （表现为 backend 目录整个丢失）
                                 .withMaxToken(maxToken)
                                 .withTopP(0.7)
                                 .withEnableThinking(false)
