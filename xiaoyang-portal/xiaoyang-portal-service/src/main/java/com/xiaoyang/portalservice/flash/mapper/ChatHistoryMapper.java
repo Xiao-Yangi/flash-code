@@ -1,7 +1,7 @@
 package com.xiaoyang.portalservice.flash.mapper;
 
 import com.xiaoyang.portalservice.flash.domain.dto.ChatHistoryDTO;
-import com.xiaoyang.portalservice.flash.domain.dto.ChatHistoryListReqDTO;
+import com.xiaoyang.portalservice.flash.domain.dto.request.ChatHistoryListReqDTO;
 import com.xiaoyang.portalservice.flash.domain.entity.ChatHistory;
 import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import org.apache.ibatis.annotations.Mapper;

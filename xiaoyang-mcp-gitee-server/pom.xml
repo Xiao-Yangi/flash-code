@@ -107,6 +107,12 @@
                                 <dockerFileDir>${project.basedir}</dockerFileDir>
                             </build>
                             <run>
+                                <volumes>
+                                    <bind>
+                                        <!-- 与 portal 容器共享用户代码目录：pullUserAppCode 落盘的文件 portal 才能看到 -->
+                                        <volume>/home/XiaoYang/flashcode/deploy/dev/data/flashcodedata/userapp/user-code:/workspace/user-code</volume>
+                                    </bind>
+                                </volumes>
                                 <ports>
                                     <port>19090:19090</port>
                                 </ports>

@@ -1,4 +1,4 @@
-package com.xiaoyang.portalservice.flash.domain.dto;
+package com.xiaoyang.portalservice.flash.domain.dto.request;
 
 import com.xiaoyang.commondomain.domain.dto.BasePageReqDTO;
 import lombok.Data;

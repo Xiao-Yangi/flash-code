@@ -6,6 +6,7 @@ import com.alibaba.cloud.ai.graph.state.strategy.AppendStrategy;
 import com.alibaba.cloud.ai.graph.state.strategy.ReplaceStrategy;
 import com.github.dockerjava.api.DockerClient;
 import com.xiaoyang.commondomain.exception.ServiceException;
+import com.xiaoyang.commonredis.service.RedisService;
 import com.xiaoyang.fileapi.feign.FileFeignClient;
 import com.xiaoyang.portalservice.flash.agent.node.*;
 import com.xiaoyang.portalservice.flash.mapper.AppMapper;
@@ -39,6 +40,8 @@ public class MultiAgentWorkflow {
 
     private IGitHubService gitHubService;
 
+    private RedisService redisService;
+
     private static final String NODE_APP_GENERATION = "appGeneration";
 
     private static final String NODE_BUILD_PREVIEW = "buildPreview";
@@ -56,7 +59,9 @@ public class MultiAgentWorkflow {
                               String containerName,
                               String previewHost,
                               FileFeignClient fileFeignClient,
-                              IGitHubService gitHubService) {
+                              IGitHubService gitHubService,
+                              RedisService redisService
+    ) {
         this.stateGraph = new StateGraph(createKeyStrategyFactory());
         this.appMapper = appMapper;
         this.chatClient = chatClient;
@@ -66,6 +71,7 @@ public class MultiAgentWorkflow {
         this.previewHost = previewHost;
         this.fileFeignClient = fileFeignClient;
         this.gitHubService = gitHubService;
+        this.redisService = redisService;
         // 添加节点
         addNode();
         // 添加边
@@ -78,7 +84,7 @@ public class MultiAgentWorkflow {
     private void addNode() {
         try {
             stateGraph.addNode(NODE_APP_GENERATION, node_async(new AppGenerationAgent(appMapper, chatClient, vectorStore)));
-            stateGraph.addNode(NODE_BUILD_PREVIEW, node_async(new BuildPreviewAgent(dockerClient, containerName, previewHost, appMapper)));
+            stateGraph.addNode(NODE_BUILD_PREVIEW, node_async(new BuildPreviewAgent(dockerClient, containerName, previewHost, appMapper, redisService)));
             stateGraph.addNode(NODE_ERROR_FIX, node_async(new ErrorFixAgent(chatClient, vectorStore)));
             stateGraph.addNode(NODE_APP_SCREENSHOT, node_async(new AppScreenshotAgent(fileFeignClient, appMapper)));
             stateGraph.addNode(NODE_CODE_COMMIT, node_async(new CodeCommitAgent(gitHubService)));
@@ -129,7 +135,7 @@ public class MultiAgentWorkflow {
     }
 
     /**
-     *
+     * 执行工作流
      * @param overAllState
      */
     public OverAllState execute(OverAllState overAllState) {
@@ -143,6 +149,10 @@ public class MultiAgentWorkflow {
         }
     }
 
+    /**
+     * 创建节点键策略
+     * @return
+     */
     private static Map<String, KeyStrategy> createKeyStrategies() {
         Map<String, KeyStrategy> keyStrategies = new HashMap<>();
 

@@ -7,6 +7,7 @@ CREATE TABLE `app` (
     `app_type`       tinyint(1) NOT NULL DEFAULT '0' COMMENT '应用类型：0=html，1=vue3，2=vue3_spring',
     `preview_url`    varchar(50)  NOT NULL COMMENT '应用预览地址',
     `app_screenshot` varchar(100) DEFAULT NULL COMMENT '应用封面',
+    `deploy_status`  tinyint(1) NOT NULL DEFAULT '0' COMMENT '部署状态：0=未部署，1=已部署',
     PRIMARY KEY (`id`),
     KEY `idx_apps_user` (`user_id`)
 ) ENGINE=InnoDB AUTO_INCREMENT=10000001 DEFAULT CHARSET=utf8mb4 COMMENT='应用信息表'
