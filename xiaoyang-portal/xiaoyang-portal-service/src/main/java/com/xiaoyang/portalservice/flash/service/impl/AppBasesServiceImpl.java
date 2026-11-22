@@ -4,10 +4,14 @@ import com.xiaoyang.adminapi.appuser.domain.dto.AppUserDTO;
 import com.xiaoyang.commoncore.domain.dto.BasePageDTO;
 import com.xiaoyang.commoncore.utils.BeanCopyUtil;
 import com.xiaoyang.commoncore.utils.JsonUtil;
+import com.xiaoyang.commoncore.utils.StringUtil;
 import com.xiaoyang.commondomain.domain.ResultCode;
 import com.xiaoyang.commondomain.exception.ServiceException;
 import com.xiaoyang.commonredis.service.RedisService;
+import com.xiaoyang.portalservice.flash.constants.AppConstants;
 import com.xiaoyang.portalservice.flash.domain.dto.*;
+import com.xiaoyang.portalservice.flash.domain.dto.request.AppListReqDTO;
+import com.xiaoyang.portalservice.flash.domain.dto.request.ChatHistoryListReqDTO;
 import com.xiaoyang.portalservice.flash.domain.entity.App;
 import com.xiaoyang.portalservice.flash.domain.enums.AppListType;
 import com.xiaoyang.portalservice.flash.domain.enums.DeployStatus;
@@ -19,11 +23,13 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import org.springframework.util.CollectionUtils;
+import org.springframework.util.StringUtils;
 
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @Slf4j
 @Service
@@ -41,7 +47,6 @@ public class AppBasesServiceImpl implements IAppBasesService {
     @Autowired
     private ChatHistoryMapper chatHistoryMapper;
 
-    private final String APP_DETAIL_CACHE_KEY = "app:detail:";
 
     /**
      * 查询应用列表
@@ -112,7 +117,7 @@ public class AppBasesServiceImpl implements IAppBasesService {
         log.info("查询应用详情：{}", appId);
 
         // 1. 查询缓存
-        AppDetailDTO appDetailDTO = redisService.getCacheObject(APP_DETAIL_CACHE_KEY + appId, AppDetailDTO.class);
+        AppDetailDTO appDetailDTO = redisService.getCacheObject(AppConstants.APP_DETAIL_CACHE_KEY + appId, AppDetailDTO.class);
         if (null == appDetailDTO) {
             log.info("缓存中不存在应用详情，从数据库中查询：{}", appId);
             // 2. 查询数据库
@@ -124,8 +129,11 @@ public class AppBasesServiceImpl implements IAppBasesService {
             appDetailDTO = new AppDetailDTO();
             BeanCopyUtil.copyProperties(app, appDetailDTO);
             appDetailDTO.setId(appId);
-            redisService.setCacheObject(APP_DETAIL_CACHE_KEY + appId, JsonUtil.obj2String(appDetailDTO));
-            log.info("缓存应用{}详情：{}", appId, JsonUtil.obj2String(appDetailDTO));
+            if (StringUtils.hasText(appDetailDTO.getPreviewUrl())) {
+                redisService.setCacheObject(AppConstants.APP_DETAIL_CACHE_KEY + appId, appDetailDTO,
+                        AppConstants.APP_DETAIL_CACHE_TTL_SECONDS, TimeUnit.SECONDS);
+                log.info("缓存应用{}详情：{}", appId, JsonUtil.obj2String(appDetailDTO));
+            }
         }
         // 3.校验
         checkPermission(appDetailDTO.getUserId(), appDetailDTO.getDeployStatus());

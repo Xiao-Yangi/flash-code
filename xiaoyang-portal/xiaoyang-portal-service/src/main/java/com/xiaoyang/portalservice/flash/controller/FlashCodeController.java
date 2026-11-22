@@ -2,6 +2,7 @@ package com.xiaoyang.portalservice.flash.controller;
 
 import com.xiaoyang.commoncore.utils.BeanCopyUtil;
 import com.xiaoyang.commondomain.domain.R;
+import com.xiaoyang.portalservice.flash.domain.dto.request.AppEditReqDTO;
 import com.xiaoyang.portalservice.flash.domain.dto.GenerateAppResDTO;
 import com.xiaoyang.portalservice.flash.domain.dto.RequirementsDTO;
 import com.xiaoyang.portalservice.flash.domain.vo.GenerateAppResVO;
@@ -9,10 +10,7 @@ import com.xiaoyang.portalservice.flash.domain.vo.RequirementsVO;
 import com.xiaoyang.portalservice.flash.service.IAppGenerationService;
 import com.xiaoyang.portalservice.flash.service.IRequirementsService;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 
 /**
  * @author xiaoyang
@@ -54,5 +52,39 @@ public class FlashCodeController {
         GenerateAppResVO generateAppResVO = new GenerateAppResVO();
         BeanCopyUtil.copyProperties(generateAppResDTO, generateAppResVO);
         return R.ok(generateAppResVO);
+    }
+
+    /**
+     * AI驱动应用编辑
+     * @param appEditReqDTO
+     * @return
+     */
+    @PutMapping("/apps/edit")
+    public R<GenerateAppResVO> appEdit(@RequestBody AppEditReqDTO appEditReqDTO) {
+        GenerateAppResDTO generateAppResDTO = appGenerationService.appEdit(appEditReqDTO);
+        GenerateAppResVO generateAppResVO = new GenerateAppResVO();
+        BeanCopyUtil.copyProperties(generateAppResDTO, generateAppResVO);
+        return R.ok(generateAppResVO);
+    }
+
+    /**
+     * 获取代码
+     * @param vsCodeEditReqDTO
+     * @return
+     */
+    @PostMapping("/apps/vscode/edit")
+    public R<String> vsCodeEdit(@RequestBody AppEditReqDTO vsCodeEditReqDTO) {
+        return R.ok(appGenerationService.vsCodeEdit(vsCodeEditReqDTO.getAppId()));
+    }
+
+    /**
+     * 完成应用编辑
+     *
+     * @param appEditReqDTO
+     * @return
+     */
+    @PostMapping("/app/complete-edit")
+    public R<Boolean> completeEdit(@RequestBody AppEditReqDTO appEditReqDTO) {
+        return R.ok(appGenerationService.completeEdit(appEditReqDTO.getAppId()));
     }
 }

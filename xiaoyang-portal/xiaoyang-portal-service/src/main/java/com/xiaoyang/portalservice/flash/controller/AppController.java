@@ -5,6 +5,8 @@ import com.xiaoyang.commoncore.utils.BeanCopyUtil;
 import com.xiaoyang.commondomain.domain.R;
 import com.xiaoyang.commondomain.domain.vo.BasePageVO;
 import com.xiaoyang.portalservice.flash.domain.dto.*;
+import com.xiaoyang.portalservice.flash.domain.dto.request.AppListReqDTO;
+import com.xiaoyang.portalservice.flash.domain.dto.request.ChatHistoryListReqDTO;
 import com.xiaoyang.portalservice.flash.domain.enums.AppListType;
 import com.xiaoyang.portalservice.flash.domain.vo.ChatHistoryVO;
 import com.xiaoyang.portalservice.flash.domain.vo.AppDetailVO;
@@ -40,7 +42,7 @@ public class AppController {
      * @param appListReqDTO
      * @return
      */
-    @GetMapping("/my/list")
+    @PostMapping("/my/list")
     public R<BasePageVO<AppVO>> myList(@RequestBody AppListReqDTO appListReqDTO) {
         appListReqDTO.setListType(AppListType.MY.getValue());
         BasePageDTO<AppDTO> appDTOBasePageDTO = appBasesService.list(appListReqDTO);

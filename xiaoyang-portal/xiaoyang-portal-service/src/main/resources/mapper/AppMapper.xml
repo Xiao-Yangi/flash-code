@@ -3,7 +3,7 @@
 <mapper namespace="com.xiaoyang.portalservice.flash.mapper.AppMapper">
 
     <select id="selectAppsCount" resultType="java.lang.Integer"
-            parameterType="com.xiaoyang.portalservice.flash.domain.dto.AppListReqDTO">
+            parameterType="com.xiaoyang.portalservice.flash.domain.dto.request.AppListReqDTO">
         select count(1) from app
         <where>
             <if test="deployStatus != null">
@@ -20,7 +20,7 @@
 
 
     <select id="selectPage" resultType="com.xiaoyang.portalservice.flash.domain.dto.AppDTO"
-            parameterType="com.xiaoyang.portalservice.flash.domain.dto.AppListReqDTO">
+            parameterType="com.xiaoyang.portalservice.flash.domain.dto.request.AppListReqDTO">
         select
             id,
             user_id,

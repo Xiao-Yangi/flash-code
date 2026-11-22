@@ -15,7 +15,7 @@
     </select>
 
     <select id="selectChatHistoryCount" resultType="java.lang.Integer"
-            parameterType="com.xiaoyang.portalservice.flash.domain.dto.ChatHistoryListReqDTO">
+            parameterType="com.xiaoyang.portalservice.flash.domain.dto.request.ChatHistoryListReqDTO">
         SELECT
             count(1)
         FROM
@@ -24,7 +24,7 @@
     </select>
 
     <select id="selectChatHistoryPage" resultType="com.xiaoyang.portalservice.flash.domain.dto.ChatHistoryDTO"
-            parameterType="com.xiaoyang.portalservice.flash.domain.dto.ChatHistoryListReqDTO">
+            parameterType="com.xiaoyang.portalservice.flash.domain.dto.request.ChatHistoryListReqDTO">
         SELECT
             id, app_id, msg_role, content
         FROM

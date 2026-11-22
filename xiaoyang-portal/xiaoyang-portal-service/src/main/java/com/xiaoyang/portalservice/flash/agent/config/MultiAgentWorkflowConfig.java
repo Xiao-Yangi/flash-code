@@ -1,6 +1,7 @@
 package com.xiaoyang.portalservice.flash.agent.config;
 
 import com.github.dockerjava.api.DockerClient;
+import com.xiaoyang.commonredis.service.RedisService;
 import com.xiaoyang.fileapi.feign.FileFeignClient;
 import com.xiaoyang.portalservice.flash.agent.MultiAgentWorkflow;
 import com.xiaoyang.portalservice.flash.mapper.AppMapper;
@@ -25,7 +26,9 @@ public class MultiAgentWorkflowConfig {
                                                  VectorStore vectorStore,
                                                  DockerClient dockerClient,
                                                  FileFeignClient fileFeignClient,
-                                                 IGitHubService gitHubService) {
+                                                 IGitHubService gitHubService,
+                                                 RedisService redisService
+    ) {
         return new MultiAgentWorkflow(
                 appMapper,
                 chatClient,
@@ -34,6 +37,8 @@ public class MultiAgentWorkflowConfig {
                 containerName,
                 previewHost,
                 fileFeignClient,
-                gitHubService);
+                gitHubService,
+                redisService
+        );
     }
 }
