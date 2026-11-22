@@ -2,6 +2,7 @@ package com.xiaoyang.portalservice.flash.agent.node;
 
 import com.alibaba.cloud.ai.graph.OverAllState;
 import com.alibaba.cloud.ai.graph.action.NodeAction;
+import com.xiaoyang.portalservice.flash.advisor.TokenUsageAdvisor;
 import com.xiaoyang.portalservice.flash.utils.GeneratedAppWriter;
 import com.xiaoyang.portalservice.flash.utils.ModelOutputParser;
 import lombok.extern.slf4j.Slf4j;
@@ -41,9 +42,11 @@ public class ErrorFixAgent implements NodeAction {
             Integer appType = t.value("appType", Integer.class).orElse(null);
             String errorType = t.value("errorType", String.class).orElse(null);
             String error = t.value("error", String.class).orElse(null);
+            Long userId = t.value("userId", Long.class).orElse(null);
+            String chatModelName = t.value("chatModelName", String.class).orElse(null);
             Map<String, String> currentFiles = t.value("files", Map.class).orElse(null);
-            //
-            String fixOut = errorFix(appId, appDoc, appType, errorType, error, currentFiles);
+
+            String fixOut = errorFix(appId, userId, chatModelName, appDoc, appType, errorType, error, currentFiles);
             // 解析模型输出
             ModelOutputParser.ParsedResult parse = ModelOutputParser.parse(fixOut);
 
@@ -59,14 +62,22 @@ public class ErrorFixAgent implements NodeAction {
         return result;
     }
 
-    private String errorFix(Long appId, String appDoc,
-                            Integer appType, String errorType,
-                            String error, Map<String, String> currentFiles) {
+    private String errorFix(Long appId,
+                            Long userId,
+                            String chatModelName,
+                            String appDoc,
+                            Integer appType,
+                            String errorType,
+                            String error,
+                            Map<String, String> currentFiles) {
         String systemPrompt = buildFixSystemPrompt();
         String userPrompt = buildFixUserPrompt(error, errorType, currentFiles, appType, appDoc);
         return chatClient.prompt()
                 .system(systemPrompt)
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, String.valueOf(appId)))
+                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, String.valueOf(appId))
+                        .param(TokenUsageAdvisor.TAG_APP_ID, appId)
+                        .param(TokenUsageAdvisor.TAG_USER_ID, userId)
+                        .param(TokenUsageAdvisor.TAG_MODEL, chatModelName))
                 .advisors(QuestionAnswerAdvisor
                         .builder(vectorStore)
                         .searchRequest(SearchRequest.builder().build())

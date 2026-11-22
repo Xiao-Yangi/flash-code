@@ -4,6 +4,7 @@ import com.alibaba.cloud.ai.dashscope.chat.DashScopeChatOptions;
 import com.alibaba.cloud.ai.graph.OverAllState;
 import com.alibaba.cloud.ai.graph.action.NodeAction;
 import com.baomidou.mybatisplus.core.conditions.update.LambdaUpdateWrapper;
+import com.xiaoyang.portalservice.flash.advisor.TokenUsageAdvisor;
 import com.xiaoyang.portalservice.flash.domain.entity.App;
 import com.xiaoyang.portalservice.flash.mapper.AppMapper;
 import com.xiaoyang.portalservice.flash.utils.GeneratedAppWriter;
@@ -55,6 +56,8 @@ public class AppGenerationAgent implements NodeAction {
             String appDoc = t.value("appDoc", String.class).orElse(null);
             String sketch = t.value("sketch", String.class).orElse(null);
             String contentType = t.value("contentType", String.class).orElse(null);
+            Long userId = t.value("userId", Long.class).orElse(null);
+            String chatModelName = t.value("chatModelName", String.class).orElse(null);
 
             // 1. 封装系统提示词
             String systemPrompt = composeSystemPrompt(appId);
@@ -64,7 +67,7 @@ public class AppGenerationAgent implements NodeAction {
 
             // 2. 调用API生成应用
             String conversationId = String.valueOf(appId);
-            String outPut = generateAppWithAI(userPrompt, conversationId, systemPrompt, sketch, contentType);
+            String outPut = generateAppWithAI(appId, userId, chatModelName, userPrompt, conversationId, systemPrompt, sketch, contentType);
 
             // 3. 解析文件 类型并存储
             ModelOutputParser.ParsedResult parse = ModelOutputParser.parse(outPut);
@@ -224,7 +227,10 @@ public class AppGenerationAgent implements NodeAction {
         return outPut;
     }
 
-    private String generateAppWithAI(String userPrompt,
+    private String generateAppWithAI(Long appId,
+                                     Long userId,
+                                     String chatModelName,
+                                     String userPrompt,
                                      String conversationId,
                                      String systemPrompt,
                                      String sketch,
@@ -239,7 +245,10 @@ public class AppGenerationAgent implements NodeAction {
                         user.media(media);
                     }
                 })
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
+                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId)
+                        .param(TokenUsageAdvisor.TAG_APP_ID, appId)
+                        .param(TokenUsageAdvisor.TAG_USER_ID, userId)
+                        .param(TokenUsageAdvisor.TAG_MODEL, chatModelName))
                 .advisors(buildQuestionAnswerAdvisor());
 
         // 多模态模型参数仅在带图时启用

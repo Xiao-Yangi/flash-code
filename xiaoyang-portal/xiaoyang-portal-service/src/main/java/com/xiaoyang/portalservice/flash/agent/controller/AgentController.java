@@ -6,7 +6,9 @@ import com.xiaoyang.commondomain.exception.ServiceException;
 import com.xiaoyang.portalservice.flash.agent.MultiAgentWorkflow;
 import com.xiaoyang.portalservice.flash.domain.vo.GenerateAppResVO;
 import com.xiaoyang.portalservice.flash.utils.FileUtil;
+import com.xiaoyang.portalservice.user.service.IUserService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
@@ -19,6 +21,12 @@ public class AgentController {
 
     @Autowired
     private MultiAgentWorkflow multiAgentWorkflow;
+
+    @Autowired
+    private IUserService userService;
+
+    @Value("${spring.ai.dashscope.chat.options.model}")
+    private String chatModelName;
 
     /**
      * agent工作流生成应用
@@ -34,6 +42,8 @@ public class AgentController {
         Map<String, Object> initStateData = new LinkedHashMap<>();
         initStateData.put("appId", appId);
         initStateData.put("appDoc", appDoc);
+        initStateData.put("userId", userService.getLoginUser().getUserId());
+        initStateData.put("chatModelName", chatModelName);
         if (sketch != null) {
             String sketchPath = FileUtil.saveFile(sketch, String.valueOf(appId));
             initStateData.put("sketch", sketchPath);
