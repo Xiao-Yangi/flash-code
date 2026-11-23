@@ -1,5 +1,6 @@
 package com.xiaoyang.portalservice.flash.service.impl;
 
+import com.xiaoyang.portalservice.flash.advisor.TokenUsageAdvisor;
 import com.xiaoyang.portalservice.flash.domain.dto.RequirementsDTO;
 import com.xiaoyang.portalservice.flash.domain.entity.App;
 import com.xiaoyang.portalservice.flash.mapper.AppMapper;
@@ -9,6 +10,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.memory.ChatMemory;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.HashMap;
@@ -27,6 +29,9 @@ public class RequirementsServiceImpl implements IRequirementsService {
     @Autowired
     private AppMapper appMapper;
 
+    @Value("${spring.ai.dashscope.chat.options.model}")
+    private String chatModelName;
+
     /**
      * 根据输入生成应用信息
      * @param input
@@ -36,7 +41,7 @@ public class RequirementsServiceImpl implements IRequirementsService {
     public RequirementsDTO generateRequirements(String input) {
         String systemPrompt = composeSystemPrompt();
         App app = new App();
-        Long userId = 1L;
+        Long userId = userService.getLoginUser().getUserId();
         app.setUserId(userId);
         appMapper.insert(app);
 
@@ -45,7 +50,10 @@ public class RequirementsServiceImpl implements IRequirementsService {
         // 调用API生成应用需求文档
         String content = chatClient.prompt()
                 .system(systemPrompt) // 系统提示词
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId))
+                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId)
+                        .param(TokenUsageAdvisor.TAG_APP_ID, app.getId())
+                        .param(TokenUsageAdvisor.TAG_USER_ID, userId)
+                        .param(TokenUsageAdvisor.TAG_MODEL, chatModelName))
                 .user(input) // 用户输入提示词
                 .call() // 调用API
                 .content();// 获取回复内容

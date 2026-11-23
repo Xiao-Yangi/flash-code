@@ -37,6 +37,16 @@ public class RedisDbChatMemoryConfig implements ChatMemory {
     @Value("${chat.memory.ttl:24}")
     private Long ttl;
 
+    /**
+     * 单条消息入库/入缓存的最大长度（字符）。
+     * AI 全量回复（FILE 块拼接）可达数 MB，不截断会导致：
+     * 1) MyBatis DEBUG 日志序列化参数时堆溢出；2) chat_history 表无限膨胀。
+     * 默认 20000：content 列为 TEXT（utf8mb4 上限 65535 字节，中文 3 字节/字），
+     * 65536 字符必然超限报 Data too long，20000 字符在最坏情况下约 60KB 字节，安全。
+     */
+    @Value("${chat.memory.max-content-length:20000}")
+    private int maxContentLength;
+
     @Override
     public void add(String conversationId, List<Message> messages) {
         if (CollectionUtils.isEmpty(messages)) {
@@ -114,7 +124,7 @@ public class RedisDbChatMemoryConfig implements ChatMemory {
         ChatHistory chatHistory = new ChatHistory();
         chatHistory.setAppId(appId);
         chatHistory.setMsgRole(userRole.getValue());
-        chatHistory.setContent(userMessage);
+        chatHistory.setContent(truncate(userMessage, appId, userRole));
         chatHistoryMapper.insert(chatHistory);
 
         // 缓存用户消息
@@ -123,6 +133,20 @@ public class RedisDbChatMemoryConfig implements ChatMemory {
         redisService.leftPushForList(key, chatHistoryDTO);
         redisService.expire(key, ttl, TimeUnit.HOURS);
         redisService.trimList(key, maxMessages);
+    }
+
+    /**
+     * 超长消息截断（chat.memory.max-content-length，默认 64K 字符），防止：
+     * 1) MyBatis DEBUG 参数日志序列化时堆溢出；2) chat_history 表无限膨胀。
+     * 截断后仅影响历史回放内容，不影响当次请求的模型上下文。
+     */
+    private String truncate(String content, Long appId, ChatMsgRole role) {
+        if (content == null || content.length() <= maxContentLength) {
+            return content;
+        }
+        log.warn("会话消息超长已截断: appId={}, role={}, 原始长度={}, 截断至={}",
+                appId, role.getValue(), content.length(), maxContentLength);
+        return content.substring(0, maxContentLength) + "\n...[内容超长已截断]";
     }
 
     /**
