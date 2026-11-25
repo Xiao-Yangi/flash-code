@@ -110,6 +110,12 @@
                                 <dockerFileDir>${project.basedir}</dockerFileDir>
                             </build>
                             <run>
+                                <volumes>
+                                    <bind>
+                                        <!-- 日志挂载目录 -->
+                                        <volume>/home/XiaoYang/flashcode/deploy/dev/data/flashcodedata/logs:/data/logs</volume>
+                                    </bind>
+                                </volumes>
                                 <ports>
                                     <port>18080:18080</port>
                                 </ports>

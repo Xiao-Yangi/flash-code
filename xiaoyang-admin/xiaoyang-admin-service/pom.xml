@@ -147,6 +147,12 @@
                                 <dockerFileDir>${project.basedir}</dockerFileDir>
                             </build>
                             <run>
+                                <volumes>
+                                    <bind>
+                                        <!-- 日志挂载目录 -->
+                                        <volume>/home/XiaoYang/flashcode/deploy/dev/data/flashcodedata/logs:/data/logs</volume>
+                                    </bind>
+                                </volumes>
                                 <env>
                                     <NACOS_ADDR>${nacos.addr}</NACOS_ADDR>
                                     <RUN_ENV>${runenv}</RUN_ENV>
