@@ -12,8 +12,6 @@ import com.xiaoyang.commoncore.domain.dto.BasePageDTO;
 import com.xiaoyang.commoncore.utils.AESUtil;
 import com.xiaoyang.commoncore.utils.BeanCopyUtil;
 import com.xiaoyang.commondomain.domain.ResultCode;
-import com.xiaoyang.commondomain.domain.dto.BasePageReqDTO;
-import com.xiaoyang.commondomain.domain.vo.BasePageVO;
 import com.xiaoyang.commondomain.exception.ServiceException;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
@@ -131,11 +129,11 @@ public class AppUserServiceImpl implements IAppUserService {
      * @return
      */
     @Override
-    public BasePageVO<AppUserDTO> list(AppUserListReqDTO appUserListReqDTO) {
+    public BasePageDTO<AppUserDTO> list(AppUserListReqDTO appUserListReqDTO) {
         AppUserListReqDTO reqDTO = new AppUserListReqDTO();
         BeanCopyUtil.copyProperties(appUserListReqDTO, reqDTO);
         reqDTO.setPhoneNumber(AESUtil.encryptHex(appUserListReqDTO.getPhoneNumber()));
-        BasePageVO<AppUserDTO> result = new BasePageVO<>();
+        BasePageDTO<AppUserDTO> result = new BasePageDTO<>();
 
         Long totals = appUserMapper.selectTotals(reqDTO);
         if (totals == 0) {
@@ -145,10 +143,10 @@ public class AppUserServiceImpl implements IAppUserService {
             result.setList(new ArrayList<>());
             return result;
         }
-
-        List<AppUser> appUserList = appUserMapper.selectPage(reqDTO);
         result.setTotals(totals.intValue());
         result.setTotalPages(BasePageDTO.calculateTotalPages(totals, appUserListReqDTO.getPageSize()));
+
+        List<AppUser> appUserList = appUserMapper.selectPage(reqDTO);
         // 超页
         if (CollectionUtils.isEmpty(appUserList)) {
             log.info("超出查询⼈员列表范围，totals:{}, totalPages:{}, pageNo:{}, pageSize:{}",

@@ -1,6 +1,7 @@
 package com.xiaoyang.portalservice.user.service.impl;
 
 import cn.hutool.core.util.RandomUtil;
+import com.xiaoyang.adminapi.appuser.domain.dto.AppUserDTO;
 import com.xiaoyang.adminapi.appuser.domain.dto.UserEditReqDTO;
 import com.xiaoyang.adminapi.appuser.domain.vo.AppUserVO;
 import com.xiaoyang.adminapi.appuser.feign.AppUserFeignClient;
@@ -33,7 +34,10 @@ import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
 import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.TimeUnit;
+import java.util.stream.Collectors;
 
 @Slf4j
 @Service
@@ -177,6 +181,25 @@ public class UserServiceImpl implements IUserService {
         String userName = JwtUtils.getUserName(token);
         log.info("{}退出了，用户id:{}", userName, userId);
         tokenService.delLoginUser(token);
+    }
+
+    /**
+     * 根据用户id列表查询用户信息
+     * @param userIdList
+     * @return
+     */
+    @Override
+    public Map<Long, AppUserDTO> listAppUsers(List<Long> userIdList) {
+        R<List<AppUserVO>> result = appUserFeignClient.list(userIdList);
+        if (result == null || result.getCode() != ResultCode.SUCCESS.getCode() || result.getData() == null) {
+            throw new ServiceException("查询用户失败");
+        }
+        List<AppUserVO> appUserVoList = result.getData();
+        return appUserVoList.stream().collect(Collectors.toMap(AppUserVO::getUserId, appUserVO -> {
+            AppUserDTO appUserDTO = new AppUserDTO();
+            BeanCopyUtil.copyProperties(appUserVO, appUserDTO);
+            return appUserDTO;
+        }));
     }
 
     /**

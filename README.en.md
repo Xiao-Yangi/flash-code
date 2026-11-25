@@ -153,7 +153,7 @@ This orchestration auto-completes initialization:
 
 ### 2. Nacos Configuration
 
-Each service loads shared configs via the Nacos config center. In the Nacos console (default `http://localhost:8848/nacos`, account `nacos` / `bite@123`), create the following `data-id` configs under namespace `flashcode-dev`:
+Each service loads shared configs via the Nacos config center. In the Nacos console (default `http://localhost:8848/nacos`, account `nacos` / `ysk@123`), create the following `data-id` configs under namespace `flashcode-dev`:
 
 | data-id | Description |
 |---------|-------------|

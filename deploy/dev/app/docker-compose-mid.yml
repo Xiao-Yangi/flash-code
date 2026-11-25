@@ -119,5 +119,203 @@ services:
       timeout: 10s
       retries: 10
 
+  flashcode-userapp-preview:
+    container_name: flashcode-userapp-preview
+    image: flashcode/userapp
+    build:
+      dockerfile: ./userapp/preview/Dockerfile
+    volumes:
+      # 对应用户应用的目录
+      - ../data/flashcodedata/userapp/user-preview:/workspace/user-preview
+      # Nginx 配置文件
+      - ./userapp/preview/nginx/conf/nginx.conf:/etc/nginx/nginx.conf
+      # 脚本目录
+      # 脚本的执行命令: chmod 777 update_nginx_location.sh
+      - ./userapp/preview/nginx/scripts:/workspace/scripts
+    ports:
+      - "80:80"
+    restart: always
+    networks:
+      - flashcode_network
+
+  milvus-volume-init:
+    image: milvusdb/milvus:v3.0.6
+    user: "0:0"
+    network_mode: none
+    read_only: true
+    restart: "no"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -eu
+        uid="$$(id -u milvus)"
+        gid="$$(id -g milvus)"
+        marker="/var/lib/milvus/.milvus-volume-owner-$${uid}-$${gid}"
+        if [ ! -e "$${marker}" ]; then
+          echo "Preparing /var/lib/milvus for $${uid}:$${gid}"
+          chown -R "$${uid}:$${gid}" /var/lib/milvus
+          touch "$${marker}"
+          chown "$${uid}:$${gid}" "$${marker}"
+        fi
+    volumes:
+      - ../data/flashcodedata/milvus/volumes/milvus:/var/lib/milvus
+
+  milvus-etcd:
+    container_name: milvus-etcd
+    image: quay.io/coreos/etcd:v3.5.25
+    environment:
+      - ETCD_AUTO_COMPACTION_MODE=revision
+      - ETCD_AUTO_COMPACTION_RETENTION=1000
+      - ETCD_QUOTA_BACKEND_BYTES=4294967296
+      - ETCD_SNAPSHOT_COUNT=50000
+    volumes:
+      - ../data/flashcodedata/milvus/volumes/etcd:/etcd
+    command: etcd -advertise-client-urls=http://milvus-etcd:2379 -listen-client-urls http://0.0.0.0:2379 --data-dir /etcd
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    restart: always
+    networks:
+      - flashcode_network
+
+  milvus-minio:
+    container_name: milvus-minio
+    image: milvusdb/minio:RELEASE.2024-12-18T13-15-44Z
+    environment:
+      MINIO_ACCESS_KEY: minioadmin
+      MINIO_SECRET_KEY: minioadmin
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - ../data/flashcodedata/milvus/volumes/minio:/minio_data
+    command: minio server /minio_data --console-address ":9001"
+    healthcheck:
+      test: ["CMD", "mc", "ready", "local"]
+      interval: 30s
+      timeout: 20s
+      retries: 3
+    restart: always
+    networks:
+      - flashcode_network
+
+  milvus-standalone:
+    container_name: milvus-standalone
+    image: milvusdb/milvus:v3.0.6
+    command: ["milvus", "run", "standalone"]
+    security_opt:
+      - seccomp:unconfined
+    environment:
+      ETCD_ENDPOINTS: milvus-etcd:2379
+      MINIO_ADDRESS: milvus-minio:9000
+    volumes:
+      - ../data/flashcodedata/milvus/volumes/milvus:/var/lib/milvus
+    ports:
+      - "19530:19530"
+      - "9091:9091"
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9091/healthz"]
+      interval: 30s
+      start_period: 90s
+      timeout: 20s
+      retries: 3
+    depends_on:
+      milvus-volume-init:
+        condition: service_completed_successfully
+      milvus-etcd:
+        condition: service_started
+      milvus-minio:
+        condition: service_started
+    restart: always
+    networks:
+      - flashcode_network
+
+  milvus-attu:
+    container_name: milvus-attu
+    image: zilliz/attu:v2.6
+    environment:
+      MILVUS_URL: milvus-standalone:19530
+    ports:
+      - "3000:3000"
+    restart: always
+    networks:
+      - flashcode_network
+    depends_on:
+      milvus-standalone:
+        condition: service_healthy
+
+  nginx:
+      image: nginx:1.24.0
+      container_name: nginx
+      restart: always
+      networks:
+        - flashcode_network
+      ports:
+        - "19080:19080"
+      volumes:
+        - ./nginx/conf/nginx.conf:/etc/nginx/nginx.conf
+        - ./nginx/web/dist:/data/flashcode/web/dist
+      ulimits:
+        nproc: 65535
+        nofile:
+          soft: 20000
+          hard: 40000
+
+  vscode:
+    container_name: vscode
+    image: codercom/code-server:4.99.0-39
+    user: root
+    ports:
+      - "8080:8080"
+    volumes:
+      - ../data/flashcodedata/userapp/user-code:/home/workspace
+    working_dir: /home/workspace
+    environment:
+      - PWD=/home/workspace
+    command: --auth none --bind-addr 0.0.0.0:8080
+    restart: always
+    networks:
+      - flashcode_network
+  
+  prometheus:
+    image: prom/prometheus:v2.47.2
+    container_name: prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/conf/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ../data/flashcodedata/prometheus/data:/prometheus
+    restart: always
+    networks:
+      - flashcode_network
+    healthcheck:
+      test: [ "CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:9090/-/healthy" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  grafana:
+    image: grafana/grafana:10.2.0
+    container_name: grafana
+    ports:
+      - "3001:3000"
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=ysk@123
+    volumes:
+      - ../data/flashcodedata/grafana/data:/var/lib/grafana
+    restart: always
+    depends_on:
+      - prometheus
+    networks:
+      - flashcode_network
+    healthcheck:
+      test: [ "CMD", "wget", "--quiet", "--tries=1", "--spider", "http://localhost:3000/api/health" ]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
 networks:
   flashcode_network:

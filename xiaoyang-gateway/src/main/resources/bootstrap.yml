@@ -10,12 +10,12 @@ spring:
     nacos:
       discovery:
         username: nacos
-        password: bite@123
+        password: ysk@123
         namespace: flashcode-${RUN_ENV:dev}
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
       config:
         username: nacos
-        password: bite@123
+        password: ysk@123
         namespace: flashcode-${RUN_ENV:dev}
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
         file-extension: yaml

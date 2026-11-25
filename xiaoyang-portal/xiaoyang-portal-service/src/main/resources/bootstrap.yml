@@ -9,12 +9,12 @@ spring:
     nacos:
       discovery:
         username: nacos
-        password: bite@123
+        password: ysk@123
         namespace: flashcode-${RUN_ENV:dev}
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
       config:
         username: nacos
-        password: bite@123
+        password: ysk@123
         namespace: flashcode-${RUN_ENV:dev}
         server-addr: ${NACOS_ADDR:127.0.0.1:8848}
         file-extension: yaml
@@ -29,3 +29,17 @@ spring:
 logging:
   pattern:
     console: '[%thread] %-5level %logger{36} - %msg%n'
+
+#  level:
+#    org.springframework.ai: DEBUG
+#    org.springframework.web.client: DEBUG
+#    reactor.netty.http.client: DEBUG
+
+  # MyBatis SQL 参数 DEBUG 日志会把大字段（如 chat_history 里的全量代码，数 MB）
+  # 在 BaseJdbcLogger.getParameterValueString 中全量转字符串，曾导致 256M 堆 OOM。
+  # 即使 Nacos 配了 root DEBUG，以下具体 logger 的 WARN 也会覆盖（logger 级别按名称精确匹配优先）。
+  level:
+    org.mybatis: WARN
+    org.apache.ibatis: WARN
+    com.baomidou.mybatisplus: WARN
+    com.xiaoyang.portalservice.flash.mapper: WARN
