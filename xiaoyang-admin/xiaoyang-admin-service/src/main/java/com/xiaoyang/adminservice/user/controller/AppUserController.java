@@ -6,6 +6,7 @@ import com.xiaoyang.adminapi.appuser.domain.dto.UserEditReqDTO;
 import com.xiaoyang.adminapi.appuser.domain.vo.AppUserVO;
 import com.xiaoyang.adminapi.appuser.feign.AppUserFeignClient;
 import com.xiaoyang.adminservice.user.service.IAppUserService;
+import com.xiaoyang.commoncore.domain.dto.BasePageDTO;
 import com.xiaoyang.commoncore.utils.BeanCopyUtil;
 import com.xiaoyang.commondomain.domain.R;
 import com.xiaoyang.commondomain.domain.vo.BasePageVO;
@@ -131,7 +132,7 @@ public class AppUserController implements AppUserFeignClient {
     @GetMapping("/list/search")
     public R<BasePageVO<AppUserVO>> list(AppUserListReqDTO appUserListReqDTO) {
         BasePageVO<AppUserVO> result = new BasePageVO<>();
-        BasePageVO<AppUserDTO> appUserDTOBasePageVO = appUserService.list(appUserListReqDTO);
+        BasePageDTO<AppUserDTO> appUserDTOBasePageVO = appUserService.list(appUserListReqDTO);
         BeanCopyUtil.copyProperties(appUserDTOBasePageVO, result);
         return R.ok(result);
     }

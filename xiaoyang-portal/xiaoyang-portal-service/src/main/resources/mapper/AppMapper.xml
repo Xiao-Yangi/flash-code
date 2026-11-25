@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.xiaoyang.portalservice.flash.mapper.AppMapper">
+
+    <select id="selectAppsCount" resultType="java.lang.Integer"
+            parameterType="com.xiaoyang.portalservice.flash.domain.dto.request.AppListReqDTO">
+        select count(1) from app
+        <where>
+            <if test="deployStatus != null">
+                and deploy_status = #{deployStatus}
+            </if>
+            <if test="userId != null">
+                and user_id = #{userId}
+            </if>
+            <if test="appType != null">
+                and app_type = #{appType}
+            </if>
+        </where>
+    </select>
+
+
+    <select id="selectPage" resultType="com.xiaoyang.portalservice.flash.domain.dto.AppDTO"
+            parameterType="com.xiaoyang.portalservice.flash.domain.dto.request.AppListReqDTO">
+        select
+            id,
+            user_id,
+            app_desc,
+            app_name,
+            app_type,
+            app_screenshot
+        from
+            app
+        <where>
+            <if test="deployStatus != null">
+                and deploy_status = #{deployStatus}
+            </if>
+            <if test="userId != null">
+                and user_id = #{userId}
+            </if>
+            <if test="appType != null">
+                and app_type = #{appType}
+            </if>
+        </where>
+        order by id desc
+        limit #{offset}, #{pageSize}
+    </select>
+</mapper>

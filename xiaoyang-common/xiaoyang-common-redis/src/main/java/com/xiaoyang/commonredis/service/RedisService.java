@@ -340,6 +340,16 @@ public class RedisService {
         return size == null ? 0L : size;
     }
 
+    /**
+     * 保留列表前 N 项（多余项裁剪）
+     * @param key
+     * @param maxLen
+     */
+    public void trimList(final String key, final int maxLen) {
+        long end = Math.max(0, maxLen - 1);
+        redisTemplate.opsForList().trim(key, 0, end);
+    }
+
     /**---------- set操作 ----------**/
 
     /**

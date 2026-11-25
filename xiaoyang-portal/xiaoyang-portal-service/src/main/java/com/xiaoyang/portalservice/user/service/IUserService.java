@@ -1,9 +1,13 @@
 package com.xiaoyang.portalservice.user.service;
 
+import com.xiaoyang.adminapi.appuser.domain.dto.AppUserDTO;
 import com.xiaoyang.adminapi.appuser.domain.dto.UserEditReqDTO;
 import com.xiaoyang.commonsecurity.domain.dto.TokenDTO;
 import com.xiaoyang.portalservice.user.domain.dto.AppUserLoginDTO;
 import com.xiaoyang.portalservice.user.domain.dto.LoginDTO;
+
+import java.util.List;
+import java.util.Map;
 
 public interface IUserService {
 
@@ -38,4 +42,6 @@ public interface IUserService {
      * @return
      */
     void logout();
+
+    Map<Long, AppUserDTO> listAppUsers(List<Long> userIdList);
 }
