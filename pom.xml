@@ -17,8 +17,6 @@
     <modules>
         <!-- mcp gitee服务 -->
         <module>xiaoyang-mcp-gitee-server</module>
-        <!-- 模板服务 -->
-<!--        <module>xiaoyang-mstemplate</module>-->
         <!-- 网关服务 -->
         <module>xiaoyang-gateway</module>
         <!-- 公共组件 -->
